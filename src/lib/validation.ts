@@ -28,9 +28,6 @@ export function isSafeMediaUrl(value: string, allowPdf = false): boolean {
   return isSafeHttpOrRelativeUrl(trimmed, true);
 }
 
-/**
- * Returns a safe href or undefined if the URL fails protocol validation.
- */
 export function sanitizeHref(url?: string | null): string | undefined {
   if (!url) return undefined;
   return isSafeHttpOrRelativeUrl(url, false) ? url.trim() : undefined;
@@ -67,6 +64,7 @@ export const contactFormSchema = z.object({
 });
 
 export const adminLoginSchema = z.object({
+  email: z.string().trim().email("Please enter a valid admin email.").max(254),
   password: z.string().min(1, "Please enter the admin password.").max(256),
 });
 

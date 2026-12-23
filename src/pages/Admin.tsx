@@ -22,7 +22,8 @@ import {
   getIsTursoActive, checkBackendHealth
 } from "@/lib/turso";
 import { apiClient, ApiError, isApiConfigured } from "@/lib/api";
-import { adminLoginSchema, adminPasswordChangeSchema } from "@/lib/validation";
+import { adminPasswordChangeSchema } from "@/lib/validation";
+import { useAdminAuth } from "@/hooks/useAdminAuth";
 import { pushPortfolioToGitHub } from "@/lib/githubSync";
 
 interface GitHubRepo {
@@ -122,10 +123,16 @@ const isValidAdminTab = (value: string | null): value is AdminTab =>
 const Admin = () => {
   const navigate = useNavigate();
   const location = useLocation();
+  const [adminEmailInput, setAdminEmailInput] = useState("");
   const [passcode, setPasscode] = useState("");
-  const [isAuthenticated, setIsAuthenticated] = useState(false);
-  const [isCheckingSession, setIsCheckingSession] = useState(true);
-  const [isLoggingIn, setIsLoggingIn] = useState(false);
+  const {
+    isAuthenticated,
+    setIsAuthenticated,
+    isChecking: isCheckingSession,
+    isLoggingIn,
+    login: loginAdmin,
+    logout: logoutAdmin,
+  } = useAdminAuth();
 
   const storeData = usePortfolioStore((state) => state.data);
   const storeDbError = usePortfolioStore((state) => state.dbError);
@@ -303,32 +310,7 @@ const Admin = () => {
     } finally {
       setIsFetchingMessages(false);
     }
-  }, [isAuthenticated]);
-
-  useEffect(() => {
-    let active = true;
-    const verifySession = async () => {
-      if (!isApiConfigured()) {
-        if (active) {
-          setIsAuthenticated(false);
-          setIsCheckingSession(false);
-        }
-        return;
-      }
-      try {
-        const session = await apiClient.getSession();
-        if (active) setIsAuthenticated(Boolean(session.authenticated));
-      } catch {
-        if (active) setIsAuthenticated(false);
-      } finally {
-        if (active) setIsCheckingSession(false);
-      }
-    };
-    verifySession();
-    return () => {
-      active = false;
-    };
-  }, []);
+  }, [isAuthenticated, setIsAuthenticated]);
 
   useEffect(() => {
     if (!isAuthenticated || !isApiConfigured()) return;
@@ -400,29 +382,17 @@ const Admin = () => {
   const [newPass, setNewPass] = useState("");
   const [confirmPass, setConfirmPass] = useState("");
 
-  // Authentication Handler (server-side verification via HttpOnly session cookie)
+  // Authentication Handler (server-side email + password verification via HttpOnly session cookie)
   const handleLogin = async (e: React.FormEvent) => {
     e.preventDefault();
-    const parsed = adminLoginSchema.safeParse({ password: passcode });
-    if (!parsed.success) {
-      toast.error(parsed.error.issues[0]?.message || "Please enter your password.");
-      return;
-    }
-
-    setIsLoggingIn(true);
     try {
-      const result = await apiClient.login(parsed.data.password);
-      if (result.authenticated) {
-        setIsAuthenticated(true);
-        setPasscode("");
-        toast.success("Authenticated successfully!");
-      }
+      await loginAdmin(adminEmailInput, passcode);
+      setPasscode("");
+      toast.success("Authenticated successfully!");
     } catch (error) {
       toast.error(
-        error instanceof ApiError ? error.message : "Authentication failed."
+        error instanceof Error ? error.message : "Authentication failed."
       );
-    } finally {
-      setIsLoggingIn(false);
     }
   };
 
@@ -459,13 +429,8 @@ const Admin = () => {
 
   const handleLogout = async () => {
     try {
-      if (isApiConfigured()) {
-        await apiClient.logout();
-      }
-    } catch {
-      // Clear local auth view even if network request fails
+      await logoutAdmin();
     } finally {
-      setIsAuthenticated(false);
       setMessages([]);
       toast.info("Logged out.");
     }
@@ -555,7 +520,7 @@ const Admin = () => {
         return;
       }
 
-      const ghResult = await pushPortfolioToGitHub(portfolioData);
+      const ghResult = await pushPortfolioToGitHub();
       if (ghResult.success) {
         toast.success(ghResult.message);
       } else {
@@ -1522,16 +1487,34 @@ const Admin = () => {
             </p>
           </div>
 
-          <form onSubmit={handleLogin} className="space-y-6">
+          <form onSubmit={handleLogin} className="space-y-5">
             <div className="space-y-2">
-              <label className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
-                Passcode
+              <label htmlFor="admin-email-input" className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+                Admin Email
               </label>
               <input
+                id="admin-email-input"
+                type="email"
+                autoComplete="username"
+                value={adminEmailInput}
+                onChange={(e) => setAdminEmailInput(e.target.value)}
+                placeholder="admin@example.com"
+                className="w-full px-4 py-3 rounded-lg border border-border bg-background text-foreground focus:outline-none focus:ring-2 focus:ring-primary focus:border-transparent transition-all"
+                required
+              />
+            </div>
+
+            <div className="space-y-2">
+              <label htmlFor="admin-password-input" className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+                Password
+              </label>
+              <input
+                id="admin-password-input"
                 type="password"
+                autoComplete="current-password"
                 value={passcode}
                 onChange={(e) => setPasscode(e.target.value)}
-                placeholder="Enter admin passcode"
+                placeholder="Enter admin password"
                 className="w-full px-4 py-3 rounded-lg border border-border bg-background text-foreground focus:outline-none focus:ring-2 focus:ring-primary focus:border-transparent transition-all"
                 required
               />

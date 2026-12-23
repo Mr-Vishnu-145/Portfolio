@@ -6,8 +6,8 @@ import {
 import { toast } from "sonner";
 import { usePortfolioStore } from "@/store/usePortfolioStore";
 import { ProjectData } from "@/lib/portfolioData";
-import { apiClient, ApiError, isApiConfigured } from "@/lib/api";
-import { adminLoginSchema } from "@/lib/validation";
+import { isApiConfigured } from "@/lib/api";
+import { useAdminAuth } from "@/hooks/useAdminAuth";
 
 const EditProject = () => {
   const { id } = useParams<{ id: string }>();
@@ -15,9 +15,13 @@ const EditProject = () => {
   const storeData = usePortfolioStore((state) => state.data);
   const updateDataInStore = usePortfolioStore((state) => state.updateData);
 
-  const [isAuthenticated, setIsAuthenticated] = useState(false);
-  const [isCheckingAuth, setIsCheckingAuth] = useState(true);
-  const [isLoggingIn, setIsLoggingIn] = useState(false);
+  const {
+    isAuthenticated,
+    isChecking: isCheckingAuth,
+    isLoggingIn,
+    login,
+  } = useAdminAuth();
+  const [adminEmail, setAdminEmail] = useState("");
   const [isSaving, setIsSaving] = useState(false);
 
   const [project, setProject] = useState<ProjectData | undefined>(undefined);
@@ -37,51 +41,14 @@ const EditProject = () => {
   // Passcode login state if accessed directly without auth
   const [passcode, setPasscode] = useState("");
 
-  useEffect(() => {
-    let active = true;
-    const checkSession = async () => {
-      if (!isApiConfigured()) {
-        if (active) {
-          setIsAuthenticated(false);
-          setIsCheckingAuth(false);
-        }
-        return;
-      }
-      try {
-        const session = await apiClient.getSession();
-        if (active) setIsAuthenticated(Boolean(session.authenticated));
-      } catch {
-        if (active) setIsAuthenticated(false);
-      } finally {
-        if (active) setIsCheckingAuth(false);
-      }
-    };
-    checkSession();
-    return () => {
-      active = false;
-    };
-  }, []);
-
   const handleLogin = async (e: React.FormEvent) => {
     e.preventDefault();
-    const parsed = adminLoginSchema.safeParse({ password: passcode });
-    if (!parsed.success) {
-      toast.error(parsed.error.issues[0]?.message || "Please enter your password.");
-      return;
-    }
-
-    setIsLoggingIn(true);
     try {
-      const result = await apiClient.login(parsed.data.password);
-      if (result.authenticated) {
-        setIsAuthenticated(true);
-        setPasscode("");
-        toast.success("Authenticated successfully!");
-      }
+      await login(adminEmail, passcode);
+      setPasscode("");
+      toast.success("Authenticated successfully!");
     } catch (err) {
-      toast.error(err instanceof ApiError ? err.message : "Authentication failed.");
-    } finally {
-      setIsLoggingIn(false);
+      toast.error(err instanceof Error ? err.message : "Authentication failed.");
     }
   };
 
@@ -159,11 +126,22 @@ const EditProject = () => {
 
           <form onSubmit={handleLogin} className="w-full space-y-4">
             <input
+              type="email"
+              placeholder="Admin email"
+              autoComplete="username"
+              value={adminEmail}
+              onChange={(e) => setAdminEmail(e.target.value)}
+              className="w-full px-3 py-2 text-sm rounded-lg border border-border bg-background text-foreground focus:outline-none focus:ring-1 focus:ring-primary"
+              required
+            />
+            <input
               type="password"
-              placeholder="Enter passcode"
+              placeholder="Enter password"
+              autoComplete="current-password"
               value={passcode}
               onChange={(e) => setPasscode(e.target.value)}
-              className="w-full px-3 py-2 text-sm rounded-lg border border-border bg-background text-foreground focus:outline-none focus:ring-1 focus:ring-primary text-center"
+              className="w-full px-3 py-2 text-sm rounded-lg border border-border bg-background text-foreground focus:outline-none focus:ring-1 focus:ring-primary"
+              required
             />
             <div className="flex gap-2">
               <button

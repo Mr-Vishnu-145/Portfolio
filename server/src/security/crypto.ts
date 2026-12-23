@@ -6,7 +6,7 @@ const SCRYPT_PREFIX = "scrypt";
 
 /**
  * Hashes a plaintext password using scrypt with a random 16-byte salt.
- * Output format: scrypt$<saltHex>$<derivedHex>
+ * Format: scrypt$<saltHex>$<derivedHex>
  */
 export async function hashPassword(password: string): Promise<string> {
   const salt = crypto.randomBytes(16).toString("hex");
@@ -48,6 +48,15 @@ export async function verifyPassword(
 }
 
 /**
+ * Constant-time string comparison (hashes both inputs first so lengths always match).
+ */
+export function constantTimeStringEqual(a: string, b: string): boolean {
+  const hashA = crypto.createHash("sha256").update(a, "utf8").digest();
+  const hashB = crypto.createHash("sha256").update(b, "utf8").digest();
+  return crypto.timingSafeEqual(hashA, hashB);
+}
+
+/**
  * Generates an opaque, cryptographically strong session token for the HttpOnly cookie.
  */
 export function generateSessionToken(): string {
@@ -55,15 +64,18 @@ export function generateSessionToken(): string {
 }
 
 /**
- * Stores only the SHA-256 hash of session tokens in the database.
+ * Stores only the server-secret-bound HMAC-SHA256 digest of session tokens in the database.
  */
-export function hashSessionToken(token: string): string {
-  return crypto.createHash("sha256").update(token, "utf8").digest("hex");
+export function hashSessionToken(token: string, sessionSecret: string): string {
+  return crypto
+    .createHmac("sha256", sessionSecret)
+    .update(token, "utf8")
+    .digest("hex");
 }
 
 /**
  * Builds HttpOnly session cookie options.
- * In production across GitHub Pages -> external HTTPS API, SameSite=None + Secure=true is required.
+ * Cross-origin GitHub Pages -> Render HTTPS requires SameSite=None and Secure=true in production.
  */
 export function createSessionCookieOptions(
   isProduction: boolean,

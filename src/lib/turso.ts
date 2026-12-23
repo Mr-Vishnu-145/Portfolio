@@ -25,16 +25,18 @@ export const checkBackendHealth = async () => {
     return {
       connected: true,
       dbConfigured: status.dbConfigured,
+      dbConnected: status.dbConnected ?? status.dbConfigured,
       githubConfigured: status.githubConfigured,
       authConfigured: status.authConfigured,
-      message: status.dbConfigured
+      message: status.dbConnected ?? status.dbConfigured
         ? "Connected to backend API and database."
-        : "Backend API reachable, but database is not configured.",
+        : "Backend API reachable, but database is not connected.",
     };
   } catch (error) {
     return {
       connected: false,
       dbConfigured: false,
+      dbConnected: false,
       githubConfigured: false,
       authConfigured: false,
       message:

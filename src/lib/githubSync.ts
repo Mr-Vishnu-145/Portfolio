@@ -2,22 +2,22 @@ import type { PortfolioData } from "./portfolioData";
 import { apiClient, isApiConfigured } from "./api";
 
 /**
- * Triggers server-side GitHub synchronization via the authenticated backend API.
- * GitHub Personal Access Tokens are never stored in or sent from the browser.
+ * Triggers server-side JSON snapshot synchronization via the authenticated backend API.
+ * GitHub credentials never leave the server; the server reads the validated DB record directly.
  */
 export const pushPortfolioToGitHub = async (
-  data: PortfolioData
+  _data?: PortfolioData
 ): Promise<{ success: boolean; message: string; commitSha?: string }> => {
   if (!isApiConfigured()) {
     return {
       success: false,
       message:
-        "GitHub synchronization requires the backend API (VITE_API_BASE_URL).",
+        "GitHub snapshot synchronization requires the backend API (VITE_API_BASE_URL).",
     };
   }
 
   try {
-    const result = await apiClient.syncGitHub(data);
+    const result = await apiClient.syncGitHub();
     return {
       success: result.success,
       message: result.message,
@@ -29,7 +29,7 @@ export const pushPortfolioToGitHub = async (
       message:
         error instanceof Error
           ? error.message
-          : "Failed to synchronize portfolio with GitHub.",
+          : "Failed to synchronize portfolio snapshot with GitHub.",
     };
   }
 };

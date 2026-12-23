@@ -1,0 +1,45 @@
+services:
+  - type: web
+    name: portfolio-api
+    runtime: node
+    rootDir: server
+    plan: free
+    buildCommand: npm install && npm run build
+    startCommand: npm start
+    healthCheckPath: /api/health
+    autoDeploy: true
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: PORT
+        value: 10000
+      - key: FRONTEND_ORIGIN
+        value: https://mr-vishnu-145.github.io
+      - key: SESSION_TTL_HOURS
+        value: 12
+      - key: SESSION_COOKIE_NAME
+        value: portfolio_admin_session
+      - key: LOGIN_MAX_ATTEMPTS
+        value: 5
+      - key: LOGIN_LOCKOUT_MINUTES
+        value: 15
+      - key: GITHUB_OWNER
+        value: Mr-Vishnu-145
+      - key: GITHUB_REPO
+        value: Portfolio
+      - key: GITHUB_BRANCH
+        value: master
+      - key: GITHUB_ALLOWED_PATH
+        value: src/data/portfolioData.json
+      - key: SESSION_SECRET
+        sync: false
+      - key: ADMIN_EMAIL
+        sync: false
+      - key: ADMIN_PASSWORD_HASH
+        sync: false
+      - key: TURSO_DATABASE_URL
+        sync: false
+      - key: TURSO_AUTH_TOKEN
+        sync: false
+      - key: GITHUB_TOKEN
+        sync: false

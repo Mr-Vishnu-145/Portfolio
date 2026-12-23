@@ -12,12 +12,14 @@ export interface ContactMessage {
 export interface HealthStatus {
   status: "ok";
   dbConfigured: boolean;
+  dbConnected?: boolean;
   githubConfigured: boolean;
   authConfigured: boolean;
 }
 
 export interface SessionStatus {
   authenticated: boolean;
+  email?: string;
   expiresAt?: string;
   dbConfigured?: boolean;
 }
@@ -45,10 +47,7 @@ export function isApiConfigured(): boolean {
   return API_BASE_URL.length > 0;
 }
 
-async function request<T>(
-  path: string,
-  options: RequestInit = {}
-): Promise<T> {
+async function request<T>(path: string, options: RequestInit = {}): Promise<T> {
   if (!isApiConfigured()) {
     throw new ApiError(
       "Backend API is not configured. Set VITE_API_BASE_URL to connect to the server.",
@@ -57,6 +56,7 @@ async function request<T>(
   }
 
   const headers = new Headers(options.headers);
+  headers.set("X-Requested-With", "XMLHttpRequest");
   if (options.body && !headers.has("Content-Type")) {
     headers.set("Content-Type", "application/json");
   }
@@ -89,9 +89,7 @@ export const apiClient = {
   health: () => request<HealthStatus>("/api/health"),
 
   getPortfolio: () =>
-    request<{ data: PortfolioData | null; dbConfigured: boolean }>(
-      "/api/portfolio"
-    ),
+    request<{ data: PortfolioData | null; dbConfigured: boolean }>("/api/portfolio"),
 
   submitContact: (input: {
     name: string;
@@ -107,11 +105,14 @@ export const apiClient = {
 
   getSession: () => request<SessionStatus>("/api/auth/session"),
 
-  login: (password: string) =>
-    request<{ authenticated: boolean; expiresAt: string }>("/api/auth/login", {
-      method: "POST",
-      body: JSON.stringify({ password }),
-    }),
+  login: (email: string, password: string) =>
+    request<{ authenticated: boolean; email: string; expiresAt: string }>(
+      "/api/auth/login",
+      {
+        method: "POST",
+        body: JSON.stringify({ email, password }),
+      }
+    ),
 
   logout: () =>
     request<{ authenticated: boolean }>("/api/auth/logout", {
@@ -123,6 +124,9 @@ export const apiClient = {
       method: "POST",
       body: JSON.stringify({ currentPassword, newPassword }),
     }),
+
+  getAdminPortfolio: () =>
+    request<{ data: PortfolioData | null }>("/api/admin/portfolio"),
 
   savePortfolio: (data: PortfolioData) =>
     request<{ success: boolean; data: PortfolioData }>("/api/admin/portfolio", {
@@ -147,12 +151,12 @@ export const apiClient = {
       method: "DELETE",
     }),
 
-  syncGitHub: (data: PortfolioData) =>
+  syncGitHub: () =>
     request<{ success: boolean; message: string; commitSha?: string }>(
       "/api/admin/github/sync",
       {
         method: "POST",
-        body: JSON.stringify({ data }),
+        body: JSON.stringify({}),
       }
     ),
 };

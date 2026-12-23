@@ -33,14 +33,14 @@ const safeLinkSchema = z
 
 const safeMediaUrlSchema = z
   .string()
-  .max(8_000_000)
+  .max(1_500_000)
   .refine((v) => isSafeMediaUrl(v, true), {
     message: "Media URL must be http(s), relative, or a valid image/PDF data URI.",
   });
 
 const safeImageUrlSchema = z
   .string()
-  .max(4_000_000)
+  .max(1_000_000)
   .refine((v) => isSafeMediaUrl(v, false), {
     message: "Image URL must be http(s), relative, or a valid image data URI.",
   });
@@ -53,6 +53,7 @@ const safeEmailOrEmptySchema = z
   });
 
 export const loginSchema = z.object({
+  email: z.string().trim().email("Valid email address is required.").max(254),
   password: z.string().min(1, "Password is required.").max(256),
 });
 
@@ -73,7 +74,7 @@ export const contactMessageSchema = z.object({
     .trim()
     .min(5, "Message must be at least 5 characters.")
     .max(4000, "Message must be 4000 characters or fewer."),
-  // Honeypot field — bots often fill hidden fields; real users leave empty
+  // Honeypot spam trap — hidden from real users
   website: z.string().max(200).optional().default(""),
 });
 
@@ -89,7 +90,7 @@ export const sectionVisibilitySchema = z.object({
   contact: z.boolean(),
 });
 
-const heroSchema = z.object({
+export const heroSchema = z.object({
   name: z.string().max(100),
   lastName: z.string().max(100),
   description: z.string().max(1000),
@@ -106,7 +107,7 @@ const aboutHighlightSchema = z.object({
   desc: z.string().max(1000),
 });
 
-const aboutSchema = z.object({
+export const aboutSchema = z.object({
   bio: z.string().max(4000),
   highlights: z.array(aboutHighlightSchema).max(20),
   objective: z.string().max(2000).optional(),
@@ -134,14 +135,16 @@ const skillItemSchema = z.object({
   usedInProjects: z.array(z.string().max(150)).max(50),
 });
 
-const skillCategorySchema = z.object({
+export const skillCategorySchema = z.object({
   title: z.string().max(120),
   skills: z.array(z.string().max(100)).max(100),
   skillItems: z.array(skillItemSchema).max(100).optional(),
 });
 
-const projectSchema = z.object({
-  id: z.string().max(150),
+export const skillsListSchema = z.array(skillCategorySchema).max(30);
+
+export const projectSchema = z.object({
+  id: z.string().min(1).max(150).regex(/^[a-zA-Z0-9_-]+$/, "Invalid project ID format."),
   title: z.string().min(1).max(200),
   subtitle: z.string().max(200),
   tech: z.array(z.string().max(80)).max(50),
@@ -173,7 +176,12 @@ const projectSchema = z.object({
   apiFlow: z.string().max(10000).optional(),
 });
 
-const certificationSchema = z.object({
+// Relaxed ID rule for legacy imported records during full-document PUT
+const legacyProjectSchema = projectSchema.extend({
+  id: z.string().max(150),
+});
+
+export const certificationSchema = z.object({
   id: z.string().max(150),
   name: z.string().min(1).max(250),
   org: z.string().max(200),
@@ -186,7 +194,9 @@ const certificationSchema = z.object({
   category: z.string().max(100).optional(),
 });
 
-const experienceSchema = z.object({
+export const certificationsListSchema = z.array(certificationSchema).max(100);
+
+export const experienceSchema = z.object({
   id: z.string().max(150),
   companyLogo: safeImageUrlSchema.optional(),
   companyName: z.string().max(200),
@@ -200,7 +210,9 @@ const experienceSchema = z.object({
   skillsGained: z.array(z.string().max(100)).max(50),
 });
 
-const educationSchema = z.object({
+export const experienceListSchema = z.array(experienceSchema).max(50);
+
+export const educationSchema = z.object({
   id: z.string().max(150),
   college: z.string().max(250),
   degree: z.string().max(200),
@@ -214,7 +226,9 @@ const educationSchema = z.object({
   certificates: z.array(z.string().max(200)).max(50),
 });
 
-const achievementSchema = z.object({
+export const educationListSchema = z.array(educationSchema).max(30);
+
+export const achievementSchema = z.object({
   id: z.string().max(150),
   category: z.enum([
     "Award",
@@ -232,12 +246,14 @@ const achievementSchema = z.object({
   link: safeLinkSchema.optional(),
 });
 
-const resumeSchema = z.object({
+export const achievementsListSchema = z.array(achievementSchema).max(100);
+
+export const resumeSchema = z.object({
   resumeUrl: safeMediaUrlSchema,
   atsContent: z.string().max(30000),
 });
 
-const contactExtraSchema = z.object({
+export const contactExtraSchema = z.object({
   availability: z.string().max(300),
   responseTime: z.string().max(200),
   location: z.string().max(200),
@@ -246,12 +262,12 @@ const contactExtraSchema = z.object({
 export const portfolioDataSchema = z.object({
   hero: heroSchema,
   about: aboutSchema,
-  skills: z.array(skillCategorySchema).max(30),
-  projects: z.array(projectSchema).max(100),
-  certifications: z.array(certificationSchema).max(100),
-  experience: z.array(experienceSchema).max(50),
-  education: z.array(educationSchema).max(30),
-  achievements: z.array(achievementSchema).max(100),
+  skills: skillsListSchema,
+  projects: z.array(legacyProjectSchema).max(100),
+  certifications: certificationsListSchema,
+  experience: experienceListSchema,
+  education: educationListSchema,
+  achievements: achievementsListSchema,
   resume: resumeSchema,
   contactExtra: contactExtraSchema,
   sectionVisibility: sectionVisibilitySchema.optional(),
