@@ -1,9 +1,15 @@
-import React, { useState } from "react";
-import { CertificationData } from "@/lib/portfolioData";
-import { Search, ExternalLink, Calendar, Award, Grid, List, Download } from "lucide-react";
-import { motion } from "framer-motion";
+import { useEffect, useState } from "react";
+import { Award, Download, ExternalLink, Grid, List, Search, X } from "lucide-react";
 import { usePortfolioStore } from "@/store/usePortfolioStore";
 import { sanitizeMediaUrl } from "@/lib/validation";
+import {
+  Badge,
+  Container,
+  EmptyState,
+  IconButton,
+  InfoCard,
+  SectionHeading,
+} from "@/components/design-system";
 
 const Certifications = () => {
   const certs = usePortfolioStore((state) => state.data.certifications);
@@ -12,74 +18,71 @@ const Certifications = () => {
   const [viewMode, setViewMode] = useState<"grid" | "timeline">("grid");
   const [activePreview, setActivePreview] = useState<{ name: string; url: string } | null>(null);
 
-  const allCategories = Array.from(new Set(["All", ...certs.map(c => c.category).filter(Boolean)]));
+  useEffect(() => {
+    if (!activePreview) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setActivePreview(null);
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [activePreview]);
 
-  const filteredCerts = certs.filter(cert => {
-    const matchesSearch = 
-      cert.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
-      cert.org.toLowerCase().includes(searchQuery.toLowerCase()) ||
-      (cert.credentialId && cert.credentialId.toLowerCase().includes(searchQuery.toLowerCase()));
+  const allCategories = Array.from(
+    new Set(["All", ...certs.map((c) => c.category).filter(Boolean) as string[]])
+  );
 
-    const matchesCategory = selectedCategory === "All" || cert.category === selectedCategory || 
-      // If it doesn't have a category, map some defaults for custom ones
-      (selectedCategory === "Programming" && cert.name.toLowerCase().includes("java")) ||
-      (selectedCategory === "Database" && cert.name.toLowerCase().includes("mongodb")) ||
-      (selectedCategory === "Cloud" && cert.org.toLowerCase().includes("aws"));
-
+  const q = searchQuery.toLowerCase();
+  const filteredCerts = certs.filter((cert) => {
+    const matchesSearch =
+      !q ||
+      cert.name.toLowerCase().includes(q) ||
+      cert.org.toLowerCase().includes(q) ||
+      (cert.credentialId && cert.credentialId.toLowerCase().includes(q));
+    const matchesCategory = selectedCategory === "All" || cert.category === selectedCategory;
     return matchesSearch && matchesCategory;
   });
 
-  const containerVariants = {
-    hidden: { opacity: 0 },
-    visible: {
-      opacity: 1,
-      transition: { staggerChildren: 0.05 }
-    }
-  };
-
-  const itemVariants = {
-    hidden: { opacity: 0, y: 15 },
-    visible: { opacity: 1, y: 0, transition: { duration: 0.4, ease: "easeOut" } }
-  } as const;
-
   return (
-    <div className="container mx-auto px-4 py-8 max-w-5xl">
-      {/* Title */}
-      <div className="text-center mb-12">
-        <h1 className="text-4xl md:text-5xl font-bold font-serif text-foreground mb-3">
-          Certifications & <span className="text-primary">Credentials</span>
-        </h1>
-        <div className="w-20 h-1 bg-gradient-to-r from-primary to-accent-foreground mx-auto rounded-full" />
-        <p className="text-muted-foreground mt-4 max-w-xl mx-auto">
-          View my industry credentials, vendor certificates, and academic course completions.
-        </p>
-      </div>
+    <Container className="py-10">
+      <SectionHeading
+        eyebrow="Credentials"
+        title="Certifications"
+        description="Industry courses, cloud foundations, and verified technical credentials."
+        align="center"
+      />
 
       {/* Toolbar */}
-      <div className="bg-card border border-border p-4 rounded-2xl shadow-sm mb-8 flex flex-col md:flex-row md:items-center justify-between gap-4">
-        {/* Search */}
+      <div className="surface-card p-4 mb-10 flex flex-col md:flex-row md:items-center justify-between gap-4">
         <div className="relative flex-1 max-w-xs">
-          <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 text-muted-foreground" size={16} />
+          <Search
+            className="absolute left-3.5 top-1/2 -translate-y-1/2 text-muted-foreground"
+            size={15}
+            aria-hidden="true"
+          />
+          <label htmlFor="cert-search" className="sr-only">
+            Search certifications
+          </label>
           <input
+            id="cert-search"
             type="text"
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
-            placeholder="Search credentials, orgs..."
-            className="w-full pl-9 pr-4 py-2 text-xs rounded-xl border border-border bg-background text-foreground focus:outline-none focus:ring-1 focus:ring-primary"
+            placeholder="Search credentials or issuers..."
+            className="w-full h-10 pl-10 pr-4 text-sm rounded-xl border border-border bg-background text-foreground focus:outline-none focus:ring-2 focus:ring-ring"
           />
         </div>
 
-        {/* Categories & View Mode */}
-        <div className="flex flex-wrap items-center gap-4">
-          <div className="flex flex-wrap gap-1">
-            {allCategories.map(cat => (
+        <div className="flex flex-wrap items-center gap-3">
+          <div className="flex flex-wrap gap-1.5">
+            {allCategories.map((cat) => (
               <button
                 key={cat}
+                type="button"
                 onClick={() => setSelectedCategory(cat)}
-                className={`px-3 py-1 rounded-lg text-xs font-semibold border ${
+                className={`h-8 px-3 rounded-full text-xs font-medium border transition-colors ${
                   selectedCategory === cat
                     ? "bg-primary border-primary text-primary-foreground"
-                    : "bg-background border-border text-muted-foreground hover:text-primary hover:border-primary"
+                    : "bg-surface border-border text-muted-foreground hover:border-primary/45 hover:text-foreground"
                 }`}
               >
                 {cat}
@@ -87,248 +90,226 @@ const Certifications = () => {
             ))}
           </div>
 
-          <div className="h-6 w-px bg-border hidden md:block" />
+          <div className="h-5 w-px bg-border hidden sm:block" />
 
-          {/* Toggle Grid vs List/Timeline */}
-          <div className="flex rounded-lg border border-border p-0.5 bg-background">
+          <div className="flex rounded-full border border-border p-0.5 bg-surface">
             <button
+              type="button"
               onClick={() => setViewMode("grid")}
-              className={`p-1.5 rounded-md transition-all ${viewMode === "grid" ? "bg-accent text-primary" : "text-muted-foreground"}`}
-              title="Grid View"
+              aria-label="Grid view"
+              aria-pressed={viewMode === "grid"}
+              className={`p-1.5 rounded-full transition-colors ${
+                viewMode === "grid" ? "bg-primary text-primary-foreground" : "text-muted-foreground"
+              }`}
             >
-              <Grid size={15} />
+              <Grid size={14} aria-hidden="true" />
             </button>
             <button
+              type="button"
               onClick={() => setViewMode("timeline")}
-              className={`p-1.5 rounded-md transition-all ${viewMode === "timeline" ? "bg-accent text-primary" : "text-muted-foreground"}`}
-              title="Timeline View"
+              aria-label="Timeline view"
+              aria-pressed={viewMode === "timeline"}
+              className={`p-1.5 rounded-full transition-colors ${
+                viewMode === "timeline" ? "bg-primary text-primary-foreground" : "text-muted-foreground"
+              }`}
             >
-              <List size={15} />
+              <List size={14} aria-hidden="true" />
             </button>
           </div>
         </div>
       </div>
 
-      {/* Content Render */}
-      {viewMode === "grid" ? (
-        <motion.div 
-          variants={containerVariants}
-          initial="hidden"
-          animate="visible"
-          className="grid md:grid-cols-2 lg:grid-cols-3 gap-6"
-        >
-          {filteredCerts.map((cert, idx) => (
-            <motion.div
-              key={cert.name + idx}
-              variants={itemVariants}
-              className="bg-card border border-border rounded-xl p-5 hover:border-primary hover:shadow-md transition-all duration-300 flex flex-col justify-between"
-            >
-              <div>
-                <div className="w-10 h-10 rounded-lg bg-background border border-border flex items-center justify-center text-primary mb-3">
-                  <Award size={20} />
-                </div>
-                
-                <div className="flex justify-between items-start gap-3 mb-1">
-                  <h3 className="font-bold text-foreground text-sm leading-snug">{cert.name}</h3>
-                  {cert.issueDate && (
-                    <span className="text-[9px] font-mono bg-accent text-accent-foreground px-1.5 py-0.5 rounded font-bold shrink-0">
+      {filteredCerts.length === 0 ? (
+        <EmptyState
+          title="No credentials found"
+          description="Try clearing your search or selecting a different category."
+        />
+      ) : viewMode === "grid" ? (
+        <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-6">
+          {filteredCerts.map((cert, idx) => {
+            const safeVerify = sanitizeMediaUrl(cert.verifyUrl, true);
+            const safeDownload = sanitizeMediaUrl(cert.downloadUrl, true);
+            const downloadHref = safeVerify?.startsWith("data:")
+              ? safeVerify
+              : safeDownload && safeDownload !== "#"
+                ? safeDownload
+                : undefined;
+
+            return (
+              <InfoCard
+                key={cert.id || cert.name + idx}
+                icon={<Award size={18} aria-hidden="true" />}
+                title={cert.name}
+                subtitle={cert.org}
+                meta={
+                  cert.issueDate ? (
+                    <Badge variant="mono" className="text-[10px]">
                       {cert.issueDate}
-                    </span>
-                  )}
-                </div>
-
-                <div className="flex items-center gap-2 mb-2">
-                  <p className="text-xs text-muted-foreground font-mono">{cert.org}</p>
+                    </Badge>
+                  ) : undefined
+                }
+              >
+                <div className="mt-3 space-y-3">
                   {cert.category && (
-                    <span className="text-[8px] uppercase tracking-wider font-bold bg-primary/10 text-primary px-1.5 py-0.5 rounded border border-primary/20">
+                    <Badge variant="accent" className="text-[10px] uppercase tracking-wider">
                       {cert.category}
-                    </span>
+                    </Badge>
                   )}
-                </div>
-
-                {cert.credentialId && (
-                  <div className="mt-3 text-[10px] text-muted-foreground font-mono">
-                    ID: <span className="text-foreground font-bold">{cert.credentialId}</span>
-                  </div>
-                )}
-
-                {/* Skills Learned */}
-                {cert.skillsLearned && cert.skillsLearned.length > 0 && (
-                  <div className="mt-4 pt-3 border-t border-border/50">
-                    <span className="text-[10px] uppercase font-mono tracking-wider text-muted-foreground block mb-1">Acquired Skills:</span>
-                    <div className="flex flex-wrap gap-1">
-                      {cert.skillsLearned.map(skill => (
-                        <span key={skill} className="text-[9px] px-1.5 py-0.5 rounded bg-background border border-border">
+                  {cert.credentialId && (
+                    <p className="text-[11px] font-mono text-muted-foreground">
+                      ID: <span className="text-foreground">{cert.credentialId}</span>
+                    </p>
+                  )}
+                  {cert.skillsLearned && cert.skillsLearned.length > 0 && (
+                    <div className="flex flex-wrap gap-1.5 pt-2">
+                      {cert.skillsLearned.map((skill) => (
+                        <Badge key={skill} variant="subtle" className="text-[10px] font-normal">
                           {skill}
-                        </span>
+                        </Badge>
                       ))}
                     </div>
+                  )}
+                </div>
+
+                <div className="flex items-center gap-2 mt-auto pt-5 border-t border-border/60">
+                  {safeVerify ? (
+                    <a
+                      href={safeVerify}
+                      target={safeVerify.startsWith("data:") ? "_self" : "_blank"}
+                      rel="noopener noreferrer"
+                      onClick={(e) => {
+                        if (safeVerify.startsWith("data:")) {
+                          e.preventDefault();
+                          setActivePreview({ name: cert.name, url: safeVerify });
+                        }
+                      }}
+                      className="flex-1 inline-flex items-center justify-center gap-1.5 h-9 px-3 rounded-full bg-accent text-accent-foreground text-xs font-medium hover:opacity-90"
+                    >
+                      <ExternalLink size={12} aria-hidden="true" />
+                      View Credential
+                    </a>
+                  ) : (
+                    <span className="flex-1 inline-flex items-center justify-center h-9 px-3 rounded-full border border-border text-xs text-muted-foreground">
+                      No file attached
+                    </span>
+                  )}
+
+                  {downloadHref && (
+                    <a
+                      href={downloadHref}
+                      download={
+                        safeVerify?.startsWith("data:")
+                          ? `${cert.name.replace(/\s+/g, "_")}_Certificate.${safeVerify.startsWith("data:application/pdf") ? "pdf" : "jpg"}`
+                          : undefined
+                      }
+                      aria-label={`Download ${cert.name}`}
+                      className="h-9 w-9 rounded-full border border-border bg-surface text-muted-foreground hover:text-primary hover:border-primary/45 inline-flex items-center justify-center transition-colors"
+                    >
+                      <Download size={13} aria-hidden="true" />
+                    </a>
+                  )}
+                </div>
+              </InfoCard>
+            );
+          })}
+        </div>
+      ) : (
+        <div className="relative border-l border-border pl-7 space-y-6 ml-3 max-w-3xl">
+          {filteredCerts.map((cert, idx) => {
+            const safeVerify = sanitizeMediaUrl(cert.verifyUrl, true);
+            return (
+              <article key={cert.id || cert.name + idx} className="relative surface-card p-5 space-y-3">
+                <span
+                  aria-hidden="true"
+                  className="absolute -left-[35px] top-6 w-3.5 h-3.5 rounded-full bg-background border-2 border-primary"
+                />
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                  <div>
+                    <h2 className="font-display font-semibold text-foreground text-base">{cert.name}</h2>
+                    <p className="text-xs text-muted-foreground font-mono">{cert.org}</p>
+                  </div>
+                  {cert.issueDate && <Badge variant="mono">{cert.issueDate}</Badge>}
+                </div>
+                {cert.credentialId && (
+                  <p className="text-xs font-mono text-muted-foreground">
+                    Credential ID: <span className="text-foreground">{cert.credentialId}</span>
+                  </p>
+                )}
+                {safeVerify && (
+                  <div className="pt-2">
+                    <a
+                      href={safeVerify}
+                      target={safeVerify.startsWith("data:") ? "_self" : "_blank"}
+                      rel="noopener noreferrer"
+                      onClick={(e) => {
+                        if (safeVerify.startsWith("data:")) {
+                          e.preventDefault();
+                          setActivePreview({ name: cert.name, url: safeVerify });
+                        }
+                      }}
+                      className="inline-flex items-center gap-1.5 text-xs font-medium text-primary hover:underline"
+                    >
+                      <ExternalLink size={12} aria-hidden="true" />
+                      View Credential
+                    </a>
                   </div>
                 )}
-              </div>
-
-              <div className="flex gap-2 mt-6 pt-4 border-t border-border/50">
-                {sanitizeMediaUrl(cert.verifyUrl, true) ? (
-                  <a
-                    href={sanitizeMediaUrl(cert.verifyUrl, true)}
-                    target={cert.verifyUrl?.startsWith("data:") ? "_self" : "_blank"}
-                    rel="noopener noreferrer"
-                    onClick={(e) => {
-                      const safeUrl = sanitizeMediaUrl(cert.verifyUrl, true);
-                      if (safeUrl && safeUrl.startsWith("data:")) {
-                        e.preventDefault();
-                        setActivePreview({ name: cert.name, url: safeUrl });
-                      }
-                    }}
-                    className="flex-1 py-1.5 px-3 rounded-lg bg-accent text-accent-foreground text-center text-xs font-semibold hover:opacity-90 transition-all flex items-center justify-center gap-1"
-                  >
-                    <ExternalLink size={12} />
-                    Verify
-                  </a>
-                ) : (
-                  <span className="flex-1 py-1.5 px-3 rounded-lg bg-background text-muted-foreground/30 text-center text-xs font-semibold border border-border/50 cursor-not-allowed flex items-center justify-center gap-1 select-none">
-                    No Verification URL
-                  </span>
-                )}
-                
-                {(sanitizeMediaUrl(cert.verifyUrl, true)?.startsWith("data:") || (sanitizeMediaUrl(cert.downloadUrl, true) && cert.downloadUrl !== "#")) && (
-                  <a
-                    href={sanitizeMediaUrl(cert.verifyUrl, true)?.startsWith("data:") ? sanitizeMediaUrl(cert.verifyUrl, true) : sanitizeMediaUrl(cert.downloadUrl, true)}
-                    download={cert.verifyUrl?.startsWith("data:") ? `${cert.name.replace(/\s+/g, "_")}_Certificate.${cert.verifyUrl.startsWith("data:application/pdf") ? "pdf" : "jpg"}` : undefined}
-                    className="py-1.5 px-2.5 rounded-lg border border-border text-muted-foreground hover:text-primary hover:border-primary transition-all flex items-center justify-center"
-                    title="Download File"
-                  >
-                    <Download size={12} />
-                  </a>
-                )}
-              </div>
-            </motion.div>
-          ))}
-
-          {filteredCerts.length === 0 && (
-            <div className="col-span-full text-center py-16 bg-card border border-dashed border-border rounded-xl">
-              <p className="text-muted-foreground text-sm">No credentials found matching the selections.</p>
-            </div>
-          )}
-        </motion.div>
-      ) : (
-        /* Timeline View */
-        <div className="relative border-l border-border pl-6 space-y-8 py-2 ml-4">
-          {filteredCerts.map((cert, idx) => (
-            <div key={cert.name + idx} className="relative bg-card border border-border p-5 rounded-xl max-w-2xl hover:border-primary transition-all duration-300">
-              {/* Timeline dot */}
-              <div className="absolute -left-[33px] top-6 w-4 h-4 rounded-full bg-background border-2 border-primary flex items-center justify-center">
-                <div className="w-1.5 h-1.5 rounded-full bg-primary" />
-              </div>
-
-              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 mb-2">
-                <div>
-                  <h3 className="font-bold text-foreground text-sm">{cert.name}</h3>
-                  <p className="text-xs text-muted-foreground font-mono">{cert.org}</p>
-                </div>
-                {cert.issueDate && (
-                  <span className="text-[10px] font-mono bg-accent text-accent-foreground px-2 py-0.5 rounded border border-primary/10 self-start sm:self-center font-bold">
-                    {cert.issueDate}
-                  </span>
-                )}
-              </div>
-
-              {cert.credentialId && (
-                <div className="text-[10px] text-muted-foreground font-mono mb-3">
-                  Credential ID: <span className="text-foreground font-bold">{cert.credentialId}</span>
-                </div>
-              )}
-
-              {cert.skillsLearned && cert.skillsLearned.length > 0 && (
-                <div className="flex flex-wrap gap-1 mb-4">
-                  {cert.skillsLearned.map(skill => (
-                    <span key={skill} className="text-[9px] px-1.5 py-0.5 rounded bg-background border border-border">
-                      {skill}
-                    </span>
-                  ))}
-                </div>
-              )}
-
-              <div className="flex gap-2 pt-3 border-t border-border/50">
-                {sanitizeMediaUrl(cert.verifyUrl, true) ? (
-                  <a
-                    href={sanitizeMediaUrl(cert.verifyUrl, true)}
-                    target={cert.verifyUrl?.startsWith("data:") ? "_self" : "_blank"}
-                    rel="noopener noreferrer"
-                    onClick={(e) => {
-                      const safeUrl = sanitizeMediaUrl(cert.verifyUrl, true);
-                      if (safeUrl && safeUrl.startsWith("data:")) {
-                        e.preventDefault();
-                        setActivePreview({ name: cert.name, url: safeUrl });
-                      }
-                    }}
-                    className="py-1 px-3 rounded bg-primary text-primary-foreground text-xs font-semibold hover:opacity-90 flex items-center gap-1"
-                  >
-                    <ExternalLink size={11} /> Verify
-                  </a>
-                ) : (
-                  <span className="py-1 px-3 rounded bg-background text-muted-foreground/50 text-xs font-semibold border border-border/50">
-                    No Verification URL
-                  </span>
-                )}
-              </div>
-            </div>
-          ))}
-
-          {filteredCerts.length === 0 && (
-            <div className="text-center py-16 bg-card border border-dashed border-border rounded-xl">
-              <p className="text-muted-foreground text-sm">No credentials found matching the selections.</p>
-            </div>
-          )}
+              </article>
+            );
+          })}
         </div>
       )}
 
-      {/* Document Preview Modal */}
+      {/* Accessible Document Preview Modal */}
       {activePreview && (
-        <div className="fixed inset-0 z-50 bg-black/85 backdrop-blur-sm flex items-center justify-center p-4">
-          <div className="bg-card border border-border w-full max-w-4xl rounded-2xl overflow-hidden flex flex-col shadow-2xl animate-scale-in max-h-[90vh]">
-            {/* Header */}
-            <div className="px-6 py-4 border-b border-border flex justify-between items-center bg-card shrink-0">
-              <h3 className="font-bold text-foreground text-base">{activePreview.name} - Certificate Preview</h3>
-              <button
-                onClick={() => setActivePreview(null)}
-                className="text-muted-foreground hover:text-foreground font-bold text-xl"
-              >
-                &times;
-              </button>
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="certs-modal-title"
+          className="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4"
+          onClick={() => setActivePreview(null)}
+        >
+          <div
+            className="bg-card border border-border w-full max-w-4xl rounded-2xl overflow-hidden flex flex-col shadow-2xl max-h-[90vh]"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="px-6 py-4 border-b border-border flex justify-between items-center gap-4 shrink-0">
+              <h3 id="certs-modal-title" className="font-display font-semibold text-foreground text-base truncate">
+                {activePreview.name}
+              </h3>
+              <IconButton label="Close certificate preview" size="sm" variant="ghost" onClick={() => setActivePreview(null)}>
+                <X size={18} />
+              </IconButton>
             </div>
-
-            {/* Content Container */}
-            <div className="relative w-full bg-background/50 flex justify-center items-center p-4 flex-1 overflow-auto min-h-[300px]">
+            <div className="relative w-full bg-surface flex justify-center items-center p-4 flex-1 overflow-auto min-h-[300px]">
               {activePreview.url.startsWith("data:application/pdf") ? (
                 <iframe
                   src={activePreview.url}
-                  title="PDF Preview"
+                  title={`${activePreview.name} PDF preview`}
                   className="w-full h-[65vh] rounded-lg border border-border bg-white"
                 />
               ) : activePreview.url.startsWith("data:image/") ? (
                 <img
                   src={activePreview.url}
                   alt={activePreview.name}
-                  className="max-w-full max-h-[65vh] object-contain rounded-lg shadow-sm"
+                  className="max-w-full max-h-[65vh] object-contain rounded-lg"
                 />
               ) : (
                 <p className="text-muted-foreground text-sm font-mono">Unable to render preview.</p>
               )}
             </div>
-
-            {/* Actions */}
-            <div className="p-4 border-t border-border bg-card shrink-0 flex justify-end gap-2">
+            <div className="p-4 border-t border-border shrink-0 flex justify-end gap-2">
               <a
                 href={activePreview.url}
                 download={`${activePreview.name.replace(/\s+/g, "_")}_Certificate.${activePreview.url.startsWith("data:application/pdf") ? "pdf" : "jpg"}`}
-                className="px-4 py-2 bg-primary text-primary-foreground hover:opacity-90 rounded-xl text-xs font-semibold transition-opacity flex items-center gap-1.5"
+                className="inline-flex items-center gap-1.5 h-9 px-4 rounded-full bg-primary text-primary-foreground text-xs font-semibold hover:opacity-90"
               >
-                <Download size={14} /> Download Certificate
+                <Download size={13} aria-hidden="true" /> Download
               </a>
               <button
+                type="button"
                 onClick={() => setActivePreview(null)}
-                className="px-4 py-2 border border-border text-muted-foreground hover:bg-accent rounded-xl text-xs font-semibold transition-colors"
+                className="h-9 px-4 rounded-full border border-border text-xs font-medium text-muted-foreground hover:text-foreground"
               >
                 Close
               </button>
@@ -336,7 +317,7 @@ const Certifications = () => {
           </div>
         </div>
       )}
-    </div>
+    </Container>
   );
 };
 

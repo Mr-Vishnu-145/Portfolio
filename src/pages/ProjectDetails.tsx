@@ -1,383 +1,373 @@
-import React, { useState, useEffect } from "react";
-import { useParams, Link, useNavigate } from "react-router-dom";
-import { getPortfolioData, ProjectData } from "@/lib/portfolioData";
-import { sanitizeHref } from "@/lib/validation";
-import { 
-  ArrowLeft, Github, ExternalLink, Calendar, Users, 
-  Tag, Shield, Server, Cpu, Database, Award, ArrowRight,
-  HelpCircle, CheckCircle, AlertTriangle, Lightbulb, Code
+import { Link, useParams } from "react-router-dom";
+import {
+  AlertTriangle,
+  ArrowLeft,
+  ArrowRight,
+  Award,
+  Calendar,
+  CheckCircle2,
+  Cpu,
+  Github,
+  HelpCircle,
+  Lightbulb,
+  Shield,
+  Tag,
+  Users,
 } from "lucide-react";
-import { motion } from "framer-motion";
+import { usePortfolioStore } from "@/store/usePortfolioStore";
+import { sanitizeHref, sanitizeMediaUrl } from "@/lib/validation";
+import { Badge, Container, EmptyState } from "@/components/design-system";
 
 const ProjectDetails = () => {
   const { id } = useParams<{ id: string }>();
-  const navigate = useNavigate();
-  const [projects, setProjects] = useState<ProjectData[]>(() => getPortfolioData().projects);
-  const [project, setProject] = useState<ProjectData | undefined>(undefined);
-
-  useEffect(() => {
-    const allProjects = getPortfolioData().projects;
-    setProjects(allProjects);
-    const found = allProjects.find(p => p.id === id);
-    setProject(found);
-  }, [id]);
+  const projects = usePortfolioStore((state) => state.data.projects);
+  const project = projects.find((p) => p.id === id);
 
   if (!project) {
     return (
-      <div className="container mx-auto px-4 py-24 text-center max-w-md">
-        <AlertTriangle className="text-destructive mx-auto mb-4" size={48} />
-        <h2 className="text-2xl font-bold font-serif mb-2 text-foreground">Case Study Not Found</h2>
-        <p className="text-muted-foreground mb-6">
-          The project ID you are trying to view does not exist or has been deleted.
-        </p>
-        <Link 
-          to="/projects"
-          className="inline-flex items-center gap-2 py-2 px-4 rounded-xl bg-primary text-primary-foreground font-semibold text-sm hover:opacity-90"
-        >
-          <ArrowLeft size={16} /> Back to Projects
-        </Link>
-      </div>
+      <Container size="narrow" className="py-24">
+        <EmptyState
+          icon={<AlertTriangle size={22} className="text-error" aria-hidden="true" />}
+          title="Case study not found"
+          description="The requested project ID does not exist or may have been removed."
+          action={
+            <Link
+              to="/projects"
+              className="inline-flex items-center gap-2 h-10 px-5 rounded-full bg-primary text-primary-foreground text-xs font-semibold hover:opacity-90"
+            >
+              <ArrowLeft size={14} aria-hidden="true" /> Back to Projects
+            </Link>
+          }
+        />
+      </Container>
     );
   }
 
-  // Find next project index
-  const currentIndex = projects.findIndex(p => p.id === project.id);
-  const nextProject = currentIndex !== -1 && currentIndex < projects.length - 1 
-    ? projects[currentIndex + 1] 
-    : projects[0] !== project ? projects[0] : undefined;
+  const currentIndex = projects.findIndex((p) => p.id === project.id);
+  const nextProject =
+    currentIndex !== -1 && projects.length > 1
+      ? projects[(currentIndex + 1) % projects.length]
+      : undefined;
 
-  // Filter related projects (other projects matching some tech or just generic)
-  const relatedProjects = projects
-    .filter(p => p.id !== project.id)
-    .slice(0, 2);
+  const safeLink = sanitizeHref(project.link);
+  const safeImage = sanitizeMediaUrl(project.image, false);
 
   return (
-    <div className="container mx-auto px-4 py-8 max-w-5xl">
-      {/* Back Button */}
-      <Link 
-        to="/projects" 
-        className="inline-flex items-center gap-1.5 text-xs text-muted-foreground hover:text-primary mb-8 font-semibold transition-colors"
+    <Container className="py-10">
+      <Link
+        to="/projects"
+        className="inline-flex items-center gap-1.5 text-xs font-medium text-muted-foreground hover:text-primary mb-8 transition-colors"
       >
-        <ArrowLeft size={14} /> Back to Projects
+        <ArrowLeft size={14} aria-hidden="true" /> Back to Projects
       </Link>
 
-      {/* Hero Banner Section */}
-      <div className="bg-card border border-border rounded-2xl overflow-hidden shadow-md mb-12 relative">
-        <div className="absolute top-0 left-0 right-0 h-2 bg-gradient-to-r from-primary via-accent-foreground to-primary" />
-        
-        {/* Banner Details */}
-        <div className="p-8 md:p-12 relative z-10 space-y-6">
+      {/* Hero Card */}
+      <article className="surface-card overflow-hidden mb-10">
+        {safeImage && (
+          <div className="aspect-[21/9] w-full overflow-hidden border-b border-border bg-surface">
+            <img
+              src={safeImage}
+              alt={project.title}
+              className="w-full h-full object-cover"
+            />
+          </div>
+        )}
+
+        <div className="p-7 md:p-11 space-y-6">
           <div className="flex flex-wrap items-center gap-2">
-            <span className="text-xs uppercase font-mono font-bold tracking-widest text-primary bg-primary/10 px-3 py-1 rounded-full border border-primary/20">
-              Case Study
-            </span>
-            {project.status && (
-              <span className="text-xs font-mono font-semibold bg-accent text-accent-foreground px-3 py-1 rounded-full border border-primary/10">
-                {project.status}
-              </span>
-            )}
+            <Badge variant="accent">Case Study</Badge>
+            {project.status && <Badge variant="subtle">{project.status}</Badge>}
+            {project.featured && <Badge variant="mono">Featured</Badge>}
           </div>
 
-          <h1 className="text-3xl md:text-5xl font-bold font-serif text-foreground leading-tight">
-            {project.title}
-          </h1>
-          <p className="text-muted-foreground text-lg max-w-3xl leading-relaxed">
-            {project.desc}
-          </p>
+          <h1 className="text-section-title md:text-5xl text-foreground">{project.title}</h1>
+          <p className="text-body-lg text-muted-foreground max-w-3xl">{project.desc}</p>
 
-          {/* Quick Specs Grid */}
-          <div className="grid grid-cols-2 md:grid-cols-4 gap-6 pt-8 border-t border-border/50">
-            <div className="flex items-center gap-3">
-              <Calendar className="text-primary shrink-0" size={18} />
+          <div className="grid grid-cols-2 md:grid-cols-4 gap-5 pt-6 border-t border-border/60">
+            <div className="flex items-start gap-2.5">
+              <Calendar className="text-primary shrink-0 mt-0.5" size={16} aria-hidden="true" />
               <div>
-                <p className="text-[10px] uppercase text-muted-foreground tracking-wider font-semibold">Timeline</p>
-                <p className="text-xs text-foreground font-bold font-mono">{project.duration || "N/A"}</p>
+                <p className="text-[10px] font-mono uppercase tracking-[0.14em] text-muted-foreground">
+                  Timeline
+                </p>
+                <p className="text-xs font-semibold text-foreground mt-0.5">
+                  {project.duration || "Not specified"}
+                </p>
               </div>
             </div>
 
-            <div className="flex items-center gap-3">
-              <Users className="text-primary shrink-0" size={18} />
+            <div className="flex items-start gap-2.5">
+              <Users className="text-primary shrink-0 mt-0.5" size={16} aria-hidden="true" />
               <div>
-                <p className="text-[10px] uppercase text-muted-foreground tracking-wider font-semibold">Team Size</p>
-                <p className="text-xs text-foreground font-bold font-mono">{project.teamSize || "Solo Developer"}</p>
+                <p className="text-[10px] font-mono uppercase tracking-[0.14em] text-muted-foreground">
+                  Team Size
+                </p>
+                <p className="text-xs font-semibold text-foreground mt-0.5">
+                  {project.teamSize || "Not specified"}
+                </p>
               </div>
             </div>
 
-            <div className="flex items-center gap-3">
-              <Award className="text-primary shrink-0" size={18} />
+            <div className="flex items-start gap-2.5">
+              <Award className="text-primary shrink-0 mt-0.5" size={16} aria-hidden="true" />
               <div>
-                <p className="text-[10px] uppercase text-muted-foreground tracking-wider font-semibold">Role</p>
-                <p className="text-xs text-foreground font-bold font-mono">{project.role || "Lead Architect"}</p>
+                <p className="text-[10px] font-mono uppercase tracking-[0.14em] text-muted-foreground">
+                  Role
+                </p>
+                <p className="text-xs font-semibold text-foreground mt-0.5">
+                  {project.role || "Not specified"}
+                </p>
               </div>
             </div>
 
-            <div className="flex items-center gap-3">
-              <Tag className="text-primary shrink-0" size={18} />
+            <div className="flex items-start gap-2.5">
+              <Tag className="text-primary shrink-0 mt-0.5" size={16} aria-hidden="true" />
               <div>
-                <p className="text-[10px] uppercase text-muted-foreground tracking-wider font-semibold">Tech Category</p>
-                <p className="text-xs text-foreground font-bold font-mono">{project.subtitle || "Full-Stack"}</p>
+                <p className="text-[10px] font-mono uppercase tracking-[0.14em] text-muted-foreground">
+                  Category
+                </p>
+                <p className="text-xs font-semibold text-foreground mt-0.5">
+                  {project.subtitle || "Software"}
+                </p>
               </div>
             </div>
           </div>
 
-          {/* External Call to Actions */}
-          <div className="flex flex-wrap gap-4 pt-6">
-            <a 
-              href={sanitizeHref(project.link)} 
-              target="_blank" 
-              rel="noopener noreferrer" 
-              className="inline-flex items-center gap-1.5 py-2.5 px-5 rounded-xl bg-primary text-primary-foreground font-semibold text-xs hover:opacity-95 shadow-lg shadow-primary/10"
-            >
-              <Github size={14} />
-              GitHub Codebase
-            </a>
-            <a 
-              href={sanitizeHref(project.link)} 
-              target="_blank" 
-              rel="noopener noreferrer" 
-              className="inline-flex items-center gap-1.5 py-2.5 px-5 rounded-xl border border-border text-foreground hover:border-primary hover:text-primary font-semibold text-xs transition-all"
-            >
-              <ExternalLink size={14} />
-              Live Demonstration
-            </a>
-          </div>
+          {safeLink && (
+            <div className="pt-4 flex flex-wrap gap-3">
+              <a
+                href={safeLink}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex items-center gap-2 h-10 px-6 rounded-full bg-primary text-primary-foreground text-xs font-semibold shadow-glow hover:opacity-90 transition-opacity"
+              >
+                <Github size={14} aria-hidden="true" />
+                View Repository
+              </a>
+            </div>
+          )}
         </div>
-      </div>
+      </article>
 
-      {/* Case Study Core Sections */}
-      <div className="grid md:grid-cols-3 gap-8 mb-16">
-        {/* Main Content Area */}
-        <div className="md:col-span-2 space-y-12">
-          {/* Problem & Goal */}
-          <div className="bg-card border border-border p-6 rounded-2xl shadow-sm space-y-6">
-            <div>
-              <h3 className="text-lg font-bold font-serif text-foreground flex items-center gap-2 mb-2">
-                <HelpCircle className="text-primary" size={18} /> Problem Statement
-              </h3>
-              <p className="text-muted-foreground text-sm leading-relaxed">
-                {project.problemStatement || "Developing scalable solutions requires solving real-world friction. In complex workflows, static spreadsheet management or manual administration creates synchronization errors and communication friction."}
-              </p>
+      {/* Content + Sidebar */}
+      <div className="grid lg:grid-cols-12 gap-8 mb-14">
+        <div className="lg:col-span-8 space-y-6">
+          {(project.problemStatement || project.businessGoal) && (
+            <div className="surface-card p-6 md:p-7 space-y-6">
+              {project.problemStatement && (
+                <div>
+                  <h2 className="text-lg font-display font-semibold text-foreground flex items-center gap-2 mb-2.5">
+                    <HelpCircle className="text-primary" size={18} aria-hidden="true" />
+                    Problem Statement
+                  </h2>
+                  <p className="text-sm text-muted-foreground leading-relaxed">
+                    {project.problemStatement}
+                  </p>
+                </div>
+              )}
+
+              {project.businessGoal && (
+                <div className={project.problemStatement ? "pt-6 border-t border-border/60" : ""}>
+                  <h2 className="text-lg font-display font-semibold text-foreground flex items-center gap-2 mb-2.5">
+                    <CheckCircle2 className="text-primary" size={18} aria-hidden="true" />
+                    Objective
+                  </h2>
+                  <p className="text-sm text-muted-foreground leading-relaxed">
+                    {project.businessGoal}
+                  </p>
+                </div>
+              )}
             </div>
+          )}
 
-            <div className="pt-4 border-t border-border/50">
-              <h3 className="text-lg font-bold font-serif text-foreground flex items-center gap-2 mb-2">
-                <CheckCircle className="text-primary" size={18} /> Business Goal & Objectives
-              </h3>
-              <p className="text-muted-foreground text-sm leading-relaxed">
-                {project.businessGoal || "Centralize tracking, secure user profiles using standard authorization rules, and provide interactive analytical tools enabling user insights."}
-              </p>
+          {(project.architectureDiagram || project.folderStructure) && (
+            <div className="surface-card p-6 md:p-7 space-y-6">
+              <h2 className="text-lg font-display font-semibold text-foreground flex items-center gap-2">
+                <Cpu className="text-primary" size={18} aria-hidden="true" />
+                Architecture & Structure
+              </h2>
+
+              {project.architectureDiagram && (
+                <div>
+                  <p className="text-eyebrow text-muted-foreground mb-2">Data Flow</p>
+                  <pre className="p-4 rounded-xl bg-surface border border-border text-[11px] font-mono text-primary leading-relaxed overflow-x-auto whitespace-pre">
+                    {project.architectureDiagram}
+                  </pre>
+                </div>
+              )}
+
+              {project.folderStructure && (
+                <div>
+                  <p className="text-eyebrow text-muted-foreground mb-2">Workspace Structure</p>
+                  <pre className="p-4 rounded-xl bg-surface border border-border text-[11px] font-mono text-muted-foreground leading-relaxed overflow-x-auto whitespace-pre">
+                    {project.folderStructure}
+                  </pre>
+                </div>
+              )}
             </div>
-          </div>
+          )}
 
-          {/* Architecture & Flow */}
-          <div className="bg-card border border-border p-6 rounded-2xl shadow-sm space-y-6">
-            <h3 className="text-lg font-bold font-serif text-foreground flex items-center gap-2">
-              <Cpu className="text-primary" size={18} /> System Architecture & Flow
-            </h3>
-            
-            {project.architectureDiagram ? (
-              <div>
-                <span className="text-xs uppercase text-muted-foreground tracking-wider font-semibold block mb-2">Data Flow Model</span>
-                <pre className="p-4 rounded-xl bg-background border border-border text-[10px] font-mono text-primary leading-tight overflow-x-auto whitespace-pre">
-                  {project.architectureDiagram}
-                </pre>
-              </div>
-            ) : (
-              <p className="text-muted-foreground text-xs italic">System architecture workflow details are structured recursively.</p>
-            )}
+          {(project.securityFeatures?.length || project.performanceOptimizations?.length) && (
+            <div className="surface-card p-6 md:p-7 space-y-6">
+              <h2 className="text-lg font-display font-semibold text-foreground flex items-center gap-2">
+                <Shield className="text-primary" size={18} aria-hidden="true" />
+                Security & Performance
+              </h2>
 
-            {project.folderStructure && (
-              <div className="pt-4 border-t border-border/50">
-                <span className="text-xs uppercase text-muted-foreground tracking-wider font-semibold block mb-2">Workspace Directories</span>
-                <pre className="p-4 rounded-xl bg-background border border-border text-[10px] font-mono text-muted-foreground leading-tight overflow-x-auto whitespace-pre">
-                  {project.folderStructure}
-                </pre>
-              </div>
-            )}
-          </div>
+              <div className="grid md:grid-cols-2 gap-6">
+                {project.securityFeatures && project.securityFeatures.length > 0 && (
+                  <div>
+                    <p className="text-eyebrow text-muted-foreground mb-3">Security</p>
+                    <ul className="space-y-2">
+                      {project.securityFeatures.map((feat, i) => (
+                        <li key={i} className="text-sm text-muted-foreground flex items-start gap-2.5">
+                          <span className="w-1.5 h-1.5 rounded-full bg-primary shrink-0 mt-2" />
+                          <span>{feat}</span>
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+                )}
 
-          {/* Security & Optimization */}
-          <div className="bg-card border border-border p-6 rounded-2xl shadow-sm space-y-6">
-            <h3 className="text-lg font-bold font-serif text-foreground flex items-center gap-2">
-              <Shield className="text-primary" size={18} /> Security & Performance Optimizations
-            </h3>
-
-            <div className="grid md:grid-cols-2 gap-6">
-              {/* Security */}
-              <div>
-                <span className="text-xs uppercase text-muted-foreground tracking-wider font-semibold block mb-2">Security Implementations</span>
-                <ul className="space-y-1.5">
-                  {project.securityFeatures ? (
-                    project.securityFeatures.map((feat, i) => (
-                      <li key={i} className="text-xs text-muted-foreground flex items-start gap-2">
-                        <span className="w-1.5 h-1.5 rounded-full bg-primary shrink-0 mt-1.5" />
-                        <span>{feat}</span>
-                      </li>
-                    ))
-                  ) : (
-                    <>
-                      <li className="text-xs text-muted-foreground flex items-center gap-2">
-                        <span className="w-1.5 h-1.5 rounded-full bg-primary" /> Encrypted data properties
-                      </li>
-                      <li className="text-xs text-muted-foreground flex items-center gap-2">
-                        <span className="w-1.5 h-1.5 rounded-full bg-primary" /> Parameter binds preventing SQL Injections
-                      </li>
-                    </>
-                  )}
-                </ul>
-              </div>
-
-              {/* Performance */}
-              <div>
-                <span className="text-xs uppercase text-muted-foreground tracking-wider font-semibold block mb-2">Performance Configurations</span>
-                <ul className="space-y-1.5">
-                  {project.performanceOptimizations ? (
-                    project.performanceOptimizations.map((opt, i) => (
-                      <li key={i} className="text-xs text-muted-foreground flex items-start gap-2">
-                        <span className="w-1.5 h-1.5 rounded-full bg-primary shrink-0 mt-1.5" />
-                        <span>{opt}</span>
-                      </li>
-                    ))
-                  ) : (
-                    <>
-                      <li className="text-xs text-muted-foreground flex items-center gap-2">
-                        <span className="w-1.5 h-1.5 rounded-full bg-primary" /> Connection pools tuning for concurrent reads
-                      </li>
-                      <li className="text-xs text-muted-foreground flex items-center gap-2">
-                        <span className="w-1.5 h-1.5 rounded-full bg-primary" /> React bundle splitting and assets caching
-                      </li>
-                    </>
-                  )}
-                </ul>
+                {project.performanceOptimizations && project.performanceOptimizations.length > 0 && (
+                  <div>
+                    <p className="text-eyebrow text-muted-foreground mb-3">Performance</p>
+                    <ul className="space-y-2">
+                      {project.performanceOptimizations.map((opt, i) => (
+                        <li key={i} className="text-sm text-muted-foreground flex items-start gap-2.5">
+                          <span className="w-1.5 h-1.5 rounded-full bg-primary shrink-0 mt-2" />
+                          <span>{opt}</span>
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+                )}
               </div>
             </div>
-          </div>
+          )}
 
-          {/* Challenges & Solutions */}
-          <div className="bg-card border border-border p-6 rounded-2xl shadow-sm space-y-6">
-            <h3 className="text-lg font-bold font-serif text-foreground flex items-center gap-2">
-              <Lightbulb className="text-primary" size={18} /> Challenges Faced & Solutions
-            </h3>
-            
-            <div className="space-y-4">
-              {project.challengesFaced ? (
-                project.challengesFaced.map((challenge, i) => (
-                  <div key={i} className="bg-background border border-border p-4 rounded-xl space-y-2">
-                    <p className="text-xs font-bold text-destructive font-mono flex items-center gap-1.5">
-                      <AlertTriangle size={14} /> CHALLENGE #{i + 1}
+          {project.challengesFaced && project.challengesFaced.length > 0 && (
+            <div className="surface-card p-6 md:p-7 space-y-5">
+              <h2 className="text-lg font-display font-semibold text-foreground flex items-center gap-2">
+                <Lightbulb className="text-primary" size={18} aria-hidden="true" />
+                Challenges & Solutions
+              </h2>
+              <div className="space-y-4">
+                {project.challengesFaced.map((challenge, i) => (
+                  <div key={i} className="p-4 rounded-xl border border-border bg-surface/60 space-y-2">
+                    <p className="text-[11px] font-mono uppercase tracking-wider text-warning font-semibold">
+                      Challenge #{i + 1}
                     </p>
-                    <p className="text-xs text-foreground font-semibold leading-relaxed">{challenge}</p>
-                    {project.solutionsImplemented && project.solutionsImplemented[i] && (
-                      <div className="pt-2 border-t border-border/30 mt-2">
-                        <p className="text-[10px] font-bold text-primary font-mono uppercase">SOLUTION IMPLEMENTED</p>
-                        <p className="text-xs text-muted-foreground leading-relaxed mt-0.5">{project.solutionsImplemented[i]}</p>
+                    <p className="text-sm text-foreground font-medium">{challenge}</p>
+                    {project.solutionsImplemented?.[i] && (
+                      <div className="pt-2 border-t border-border/50">
+                        <p className="text-[10px] font-mono uppercase tracking-wider text-primary font-semibold">
+                          Solution
+                        </p>
+                        <p className="text-sm text-muted-foreground mt-0.5">
+                          {project.solutionsImplemented[i]}
+                        </p>
                       </div>
                     )}
                   </div>
-                ))
-              ) : (
-                <p className="text-xs text-muted-foreground italic">No technical logs entered.</p>
-              )}
+                ))}
+              </div>
             </div>
-          </div>
+          )}
 
-          {/* Lessons Learned */}
-          <div className="bg-card border border-border p-6 rounded-2xl shadow-sm space-y-4">
-            <h3 className="text-lg font-bold font-serif text-foreground flex items-center gap-2">
-              <Award className="text-primary" size={18} /> Key Takeaways & Lessons
-            </h3>
-            <ul className="space-y-2">
-              {project.lessonsLearned ? (
-                project.lessonsLearned.map((lesson, idx) => (
-                  <li key={idx} className="text-xs text-muted-foreground flex items-start gap-2.5">
-                    <span className="w-1.5 h-1.5 rounded-full bg-primary shrink-0 mt-1.5" />
-                    <span className="leading-relaxed">{lesson}</span>
+          {project.lessonsLearned && project.lessonsLearned.length > 0 && (
+            <div className="surface-card p-6 md:p-7 space-y-4">
+              <h2 className="text-lg font-display font-semibold text-foreground">
+                Key Takeaways
+              </h2>
+              <ul className="space-y-2">
+                {project.lessonsLearned.map((lesson, i) => (
+                  <li key={i} className="text-sm text-muted-foreground flex items-start gap-2.5">
+                    <span className="w-1.5 h-1.5 rounded-full bg-primary shrink-0 mt-2" />
+                    <span>{lesson}</span>
                   </li>
-                ))
-              ) : (
-                <li className="text-xs text-muted-foreground flex items-center gap-2">
-                  <span className="w-1.5 h-1.5 rounded-full bg-primary" /> Dynamic data layers require robust database constraints checks early.
-                </li>
-              )}
-            </ul>
-          </div>
+                ))}
+              </ul>
+            </div>
+          )}
         </div>
 
-        {/* Sidebar Info Area */}
-        <div className="md:col-span-1 space-y-6">
-          {/* Tech Stack widget */}
-          <div className="bg-card border border-border p-6 rounded-2xl shadow-sm space-y-4">
-            <h4 className="font-bold text-foreground font-serif">Technology Stack</h4>
-            <div className="flex flex-wrap gap-1.5">
-              {project.tech.map(t => (
-                <span key={t} className="px-2.5 py-1 text-xs font-mono rounded-md bg-background text-foreground border border-border">
+        {/* Sidebar */}
+        <aside className="lg:col-span-4 space-y-6">
+          <div className="surface-card p-6 space-y-4">
+            <h3 className="font-display font-semibold text-foreground">Technology Stack</h3>
+            <div className="flex flex-wrap gap-2">
+              {project.tech.map((t) => (
+                <Badge key={t} variant="mono">
                   {t}
-                </span>
+                </Badge>
               ))}
             </div>
           </div>
 
-          {/* Key Features list */}
-          <div className="bg-card border border-border p-6 rounded-2xl shadow-sm space-y-4">
-            <h4 className="font-bold text-foreground font-serif">Core Features</h4>
-            <ul className="space-y-2">
-              {project.features.map((feat, idx) => (
-                <li key={idx} className="text-xs text-muted-foreground flex items-start gap-2">
-                  <span className="w-1.5 h-1.5 rounded-full bg-primary shrink-0 mt-1.5" />
-                  <span className="leading-tight">{feat}</span>
-                </li>
-              ))}
-            </ul>
-          </div>
+          {project.features.length > 0 && (
+            <div className="surface-card p-6 space-y-4">
+              <h3 className="font-display font-semibold text-foreground">Key Features</h3>
+              <ul className="space-y-2.5">
+                {project.features.map((feat, idx) => (
+                  <li key={idx} className="text-sm text-muted-foreground flex items-start gap-2.5">
+                    <span className="w-1.5 h-1.5 rounded-full bg-primary shrink-0 mt-2" />
+                    <span>{feat}</span>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
 
-          {/* Project Details Sidebar */}
-          <div className="bg-card border border-border p-6 rounded-2xl shadow-sm space-y-4 text-xs">
-            <h4 className="font-bold text-foreground font-serif text-sm">Case Details</h4>
-            
-            <div className="space-y-3 pt-2">
+          {(project.authenticationFlow || project.testingStrategy || project.seoOptimization) && (
+            <div className="surface-card p-6 space-y-4 text-sm">
+              <h3 className="font-display font-semibold text-foreground">Engineering Notes</h3>
               {project.authenticationFlow && (
                 <div>
-                  <span className="text-[10px] font-semibold text-muted-foreground uppercase tracking-wider block">Auth Flow</span>
-                  <span className="text-foreground leading-relaxed mt-0.5 block">{project.authenticationFlow}</span>
+                  <p className="text-eyebrow text-muted-foreground mb-1">Auth Flow</p>
+                  <p className="text-muted-foreground">{project.authenticationFlow}</p>
                 </div>
               )}
               {project.testingStrategy && (
-                <div className="pt-2 border-t border-border/50">
-                  <span className="text-[10px] font-semibold text-muted-foreground uppercase tracking-wider block">Testing Strategy</span>
-                  <span className="text-foreground leading-relaxed mt-0.5 block">{project.testingStrategy}</span>
+                <div className="pt-3 border-t border-border/60">
+                  <p className="text-eyebrow text-muted-foreground mb-1">Testing</p>
+                  <p className="text-muted-foreground">{project.testingStrategy}</p>
                 </div>
               )}
               {project.seoOptimization && (
-                <div className="pt-2 border-t border-border/50">
-                  <span className="text-[10px] font-semibold text-muted-foreground uppercase tracking-wider block">SEO Configurations</span>
-                  <span className="text-foreground leading-relaxed mt-0.5 block">{project.seoOptimization}</span>
+                <div className="pt-3 border-t border-border/60">
+                  <p className="text-eyebrow text-muted-foreground mb-1">SEO</p>
+                  <p className="text-muted-foreground">{project.seoOptimization}</p>
                 </div>
               )}
             </div>
-          </div>
-        </div>
+          )}
+        </aside>
       </div>
 
-      {/* Next Case Study Navigation */}
+      {/* Next Project */}
       {nextProject && (
-        <div className="border-t border-border pt-12 mb-16">
-          <div className="bg-card border border-border p-8 rounded-2xl flex flex-col md:flex-row items-center justify-between gap-6 hover:border-primary transition-all duration-300">
+        <div className="pt-10 border-t border-border">
+          <div className="surface-card surface-card-interactive p-7 md:p-9 flex flex-col md:flex-row items-start md:items-center justify-between gap-6">
             <div>
-              <span className="text-[10px] uppercase font-mono font-bold tracking-widest text-muted-foreground">Up Next</span>
-              <h3 className="text-2xl font-bold font-serif text-foreground mt-1">{nextProject.title}</h3>
-              <p className="text-muted-foreground text-xs mt-1 leading-relaxed max-w-xl">{nextProject.desc}</p>
+              <p className="text-eyebrow text-muted-foreground mb-2">Next Case Study</p>
+              <h2 className="text-2xl font-display font-semibold text-foreground">
+                {nextProject.title}
+              </h2>
+              <p className="text-sm text-muted-foreground mt-1.5 max-w-xl line-clamp-2">
+                {nextProject.desc}
+              </p>
             </div>
-            
             <Link
               to={`/projects/${nextProject.id}`}
-              className="inline-flex items-center gap-1.5 py-2.5 px-5 rounded-xl bg-primary text-primary-foreground font-semibold text-xs hover:opacity-95 shrink-0 transition-opacity"
+              className="inline-flex items-center gap-2 h-10 px-6 rounded-full bg-primary text-primary-foreground text-xs font-semibold shrink-0 hover:opacity-90"
             >
-              Next Case Study <ArrowRight size={14} />
+              Read Next <ArrowRight size={14} aria-hidden="true" />
             </Link>
           </div>
         </div>
       )}
-    </div>
+    </Container>
   );
 };
 

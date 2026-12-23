@@ -1,73 +1,105 @@
-# Welcome to your Protfolio project
+# Vishnu V — Developer Portfolio
 
-## Project info
+A modern, cinematic, dark-first developer portfolio for **Vishnu V** (Java Full-Stack Developer), paired with a hardened **Express + Turso/libSQL** backend API for secure Admin CMS management, contact message handling, and server-side GitHub synchronization.
 
-**URL**: https://Protfolio.dev/projects/REPLACE_WITH_PROJECT_ID
+**Live site:** https://mr-vishnu-145.github.io/Portfolio/
 
-## How can I edit this code?
+---
 
-There are several ways of editing your application.
+## Features
 
-**Use Protfolio**
+- **Cinematic Design System:** Obsidian dark mode (default) & Alabaster light mode with high-contrast tokens, fluid `clamp()` typography (`Space Grotesk`, `Inter`, `JetBrains Mono`), and restrained brushed-emerald accents.
+- **Complete Portfolio Sections:** Hero, About, Featured Projects & Case Studies (search/filter/sort), Technical Skills, Work/Project Experience, Education, Achievements, Certifications (grid/timeline + document preview), Resume (PDF + ATS plain-text copy), and Contact.
+- **Motion & Interactions:** Unified Framer Motion choreography respecting `prefers-reduced-motion`, desktop-only CSS 3D project card tilt, and a DPR-aware Canvas particle backdrop that pauses when hidden or offscreen.
+- **Secure Admin CMS (`/admin`, `/admin/edit-project/:id`):** 12 management tabs backed by server-side `scrypt` authentication, SHA-256-hashed `HttpOnly` session cookies, Zod input validation, parameterized Turso/libSQL queries, and path-restricted GitHub sync.
+- **Performance:** Static extracted media under `public/media/`, route-level `React.lazy` code splitting, and vendor chunking.
 
-Simply visit the [Protfolio Project](https://Protfolio.dev/projects/REPLACE_WITH_PROJECT_ID) and start prompting.
+---
 
-Changes made via Protfolio will be committed automatically to this repo.
+## Tech Stack
 
-**Use your preferred IDE**
+- **Frontend:** React 18, TypeScript, Vite, Tailwind CSS, shadcn/ui / Radix UI, Framer Motion, React Router (`HashRouter`), Zustand, React Query, Zod, Lucide Icons, Sonner
+- **Backend (`server/`):** Node.js, Express, TypeScript, `@libsql/client` (Turso/libSQL), `helmet`, `cors`, `cookie-parser`, `express-rate-limit`, `zod`
+- **Testing:** Vitest, Testing Library
 
-If you want to work locally using your own IDE, you can clone this repo and push changes. Pushed changes will also be reflected in Protfolio.
+---
 
-The only requirement is having Node.js & npm installed - [install with nvm](https://github.com/nvm-sh/nvm#installing-and-updating)
+## Local Development
 
-Follow these steps:
+### 1. Frontend
 
 ```sh
-# Step 1: Clone the repository using the project's Git URL.
-git clone <YOUR_GIT_URL>
-
-# Step 2: Navigate to the project directory.
-cd <YOUR_PROJECT_NAME>
-
-# Step 3: Install the necessary dependencies.
-npm i
-
-# Step 4: Start the development server with auto-reloading and an instant preview.
+npm ci
+cp .env.example .env   # Set VITE_API_BASE_URL (optional for read-only static mode)
 npm run dev
 ```
 
-**Edit a file directly in GitHub**
+Useful scripts:
+```sh
+npx tsc --noEmit   # TypeScript check
+npm run lint       # ESLint check
+npm test           # Vitest suite
+npm run build      # Production build to dist/
+npm run preview    # Preview built site locally
+```
 
-- Navigate to the desired file(s).
-- Click the "Edit" button (pencil icon) at the top right of the file view.
-- Make your changes and commit the changes.
+### 2. Backend API (`server/`)
 
-**Use GitHub Codespaces**
+Because GitHub Pages serves static files only, privileged authentication, database access, and GitHub sync run inside `server/`.
 
-- Navigate to the main page of your repository.
-- Click on the "Code" button (green button) near the top right.
-- Select the "Codespaces" tab.
-- Click on "New codespace" to launch a new Codespace environment.
-- Edit files directly within the Codespace and commit and push your changes once you're done.
+```sh
+cd server
+npm install
+npm run hash-password    # Generates ADMIN_PASSWORD_HASH (scrypt)
+cp .env.example .env     # Fill in real server-side secrets
+npm run dev
+```
 
-## What technologies are used for this project?
+Backend scripts:
+```sh
+npm run build   # Compile TypeScript to server/dist/
+npm start       # Run production server
+npm test        # Run Express security & core unit tests
+```
 
-This project is built with:
+---
 
-- Vite
-- TypeScript
-- React
-- shadcn-ui
-- Tailwind CSS
+## Environment Variables (Placeholders Only)
 
-## How can I deploy this project?
+**Frontend (`.env` / GitHub Actions Repository Variable):**
+```env
+VITE_API_BASE_URL=https://your-express-api.example.com
+```
 
-Simply open [Protfolio](https://Protfolio.dev/projects/REPLACE_WITH_PROJECT_ID) and click on Share -> Publish.
+**Backend (`server/.env` / Hosting Provider Secrets):**
+```env
+PORT=4000
+NODE_ENV=production
+FRONTEND_ORIGIN=https://mr-vishnu-145.github.io
+ADMIN_PASSWORD_HASH=scrypt$REPLACE_WITH_SALT_HEX$REPLACE_WITH_HASH_HEX
+SESSION_TTL_HOURS=12
+SESSION_COOKIE_NAME=portfolio_admin_session
+TURSO_DATABASE_URL=libsql://YOUR-DATABASE-NAME.turso.io
+TURSO_AUTH_TOKEN=REPLACE_WITH_TURSO_SERVER_TOKEN
+GITHUB_TOKEN=REPLACE_WITH_FINE_GRAINED_GITHUB_PAT
+GITHUB_OWNER=Mr-Vishnu-145
+GITHUB_REPO=Portfolio
+GITHUB_BRANCH=master
+GITHUB_ALLOWED_PATH=src/lib/portfolioData.ts
+```
 
-## Can I connect a custom domain to my Protfolio project?
+---
 
-Yes, you can!
+## Security Notes
 
-To connect a domain, navigate to Project > Settings > Domains and click Connect Domain.
+- **Never** expose Turso tokens, GitHub PATs, or password hashes through `VITE_*` variables or browser storage (`localStorage` / `sessionStorage`).
+- **Rotate** any credentials that may have been exposed in earlier builds or browser storage.
+- All admin endpoints (`/api/admin/*`, `/api/auth/change-password`) enforce active server-side sessions stored as SHA-256 hashes in `admin_sessions`.
+- GitHub synchronization restricts commits exclusively to `GITHUB_ALLOWED_PATH`.
 
-Read more here: [Setting up a custom domain](https://docs.Protfolio.dev/features/custom-domain#custom-domain)
+---
+
+## Deployment
+
+- **Frontend (GitHub Pages):** Pushes to `master` (or `main`) run [.github/workflows/deploy.yml](.github/workflows/deploy.yml), executing typecheck, tests, Vite build (`base: "/Portfolio/"`), and deploying `dist/`. Set `VITE_API_BASE_URL` under **Settings → Secrets and variables → Actions → Variables** to connect the live site to your deployed API.
+- **Backend (Render / Railway / Fly.io):** Deploy `server/` as a Node.js service with build command `npm install && npm run build`, start command `npm start`, and all `server/.env.example` variables set as encrypted secrets.

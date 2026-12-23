@@ -1,28 +1,14 @@
-import React, { useState, useEffect } from "react";
-import { getPortfolioData, ResumeData, HeroData } from "@/lib/portfolioData";
-import { Download, FileText, Printer, Share2, Clipboard, Check } from "lucide-react";
+import { useState } from "react";
+import { Check, Clipboard, Download, Printer, Share2 } from "lucide-react";
 import { toast } from "sonner";
-import { motion } from "framer-motion";
+import { usePortfolioStore } from "@/store/usePortfolioStore";
+import { Container, IconButton, SectionHeading } from "@/components/design-system";
 
 const Resume = () => {
-  const [resume, setResume] = useState<ResumeData>(() => getPortfolioData().resume);
-  const [hero, setHero] = useState<HeroData>(() => getPortfolioData().hero);
+  const resume = usePortfolioStore((state) => state.data.resume);
+  const hero = usePortfolioStore((state) => state.data.hero);
   const [viewMode, setViewMode] = useState<"preview" | "ats">("preview");
   const [copied, setCopied] = useState(false);
-
-  useEffect(() => {
-    const p = getPortfolioData();
-    setResume(p.resume);
-    setHero(p.hero);
-    
-    const handleUpdate = () => {
-      const updated = getPortfolioData();
-      setResume(updated.resume);
-      setHero(updated.hero);
-    };
-    window.addEventListener("portfolioDataUpdate", handleUpdate);
-    return () => window.removeEventListener("portfolioDataUpdate", handleUpdate);
-  }, []);
 
   const handleDownload = async () => {
     try {
@@ -37,8 +23,7 @@ const Resume = () => {
       document.body.removeChild(link);
       window.URL.revokeObjectURL(url);
       toast.success("Resume downloaded successfully!");
-    } catch (error) {
-      console.error(error);
+    } catch {
       const fallback = document.createElement("a");
       fallback.href = `${import.meta.env.BASE_URL}resume.pdf`;
       fallback.setAttribute("download", "Vishnu_Resume.pdf");
@@ -46,129 +31,114 @@ const Resume = () => {
     }
   };
 
-  const handlePrint = () => {
-    window.print();
-  };
-
   const handleShare = () => {
     if (navigator.share) {
-      navigator.share({
-        title: `${hero.name} ${hero.lastName} - Resume`,
-        text: `Check out the professional resume of ${hero.name} ${hero.lastName}`,
-        url: window.location.href
-      }).catch(err => console.error(err));
+      navigator
+        .share({
+          title: `${hero.name} ${hero.lastName} — Resume`,
+          text: `Resume of ${hero.name} ${hero.lastName}`,
+          url: window.location.href,
+        })
+        .catch(() => undefined);
     } else {
       navigator.clipboard.writeText(window.location.href);
-      toast.success("Link copied to clipboard for sharing!");
+      toast.success("Link copied to clipboard!");
     }
   };
 
   const handleCopyToClipboard = () => {
     navigator.clipboard.writeText(resume.atsContent);
     setCopied(true);
-    toast.success("ATS Resume content copied to clipboard!");
+    toast.success("ATS resume text copied to clipboard!");
     setTimeout(() => setCopied(false), 2000);
   };
 
   return (
-    <div className="container mx-auto px-4 py-8 max-w-4xl">
-      {/* Title */}
-      <div className="text-center mb-12">
-        <h1 className="text-4xl md:text-5xl font-bold font-serif text-foreground mb-3">
-          Curriculum <span className="text-primary">Vitae</span>
-        </h1>
-        <div className="w-20 h-1 bg-gradient-to-r from-primary to-accent-foreground mx-auto rounded-full" />
-        <p className="text-muted-foreground mt-4 max-w-xl mx-auto">
-          Preview my official resume, download it for recruitment systems, or read the ATS-friendly text summary.
-        </p>
-      </div>
+    <Container size="narrow" className="py-10">
+      <SectionHeading
+        eyebrow="Curriculum Vitae"
+        title="Resume"
+        description="Preview the official PDF document, download it, or copy the ATS-friendly plain-text summary."
+        align="center"
+      />
 
-      {/* Control Panel */}
-      <div className="bg-card border border-border p-4 rounded-2xl shadow-sm mb-8 flex flex-col sm:flex-row items-center justify-between gap-4">
-        {/* Toggle Toggles */}
-        <div className="flex rounded-lg border border-border p-0.5 bg-background self-stretch sm:self-auto">
+      <div className="surface-card p-4 mb-8 flex flex-col sm:flex-row items-center justify-between gap-4">
+        <div className="flex rounded-full border border-border p-1 bg-surface self-stretch sm:self-auto">
           <button
+            type="button"
             onClick={() => setViewMode("preview")}
-            className={`flex-1 sm:flex-initial px-4 py-1.5 rounded-md text-xs font-semibold transition-all ${
-              viewMode === "preview" ? "bg-accent text-primary shadow-2xs" : "text-muted-foreground"
+            className={`flex-1 sm:flex-initial h-8 px-4 rounded-full text-xs font-medium transition-colors ${
+              viewMode === "preview"
+                ? "bg-primary text-primary-foreground"
+                : "text-muted-foreground hover:text-foreground"
             }`}
           >
             PDF Preview
           </button>
           <button
+            type="button"
             onClick={() => setViewMode("ats")}
-            className={`flex-1 sm:flex-initial px-4 py-1.5 rounded-md text-xs font-semibold transition-all ${
-              viewMode === "ats" ? "bg-accent text-primary shadow-2xs" : "text-muted-foreground"
+            className={`flex-1 sm:flex-initial h-8 px-4 rounded-full text-xs font-medium transition-colors ${
+              viewMode === "ats"
+                ? "bg-primary text-primary-foreground"
+                : "text-muted-foreground hover:text-foreground"
             }`}
           >
-            ATS Plain-Text
+            ATS Plain Text
           </button>
         </div>
 
-        {/* Buttons */}
         <div className="flex items-center gap-2 w-full sm:w-auto justify-end">
           <button
+            type="button"
             onClick={handleDownload}
-            className="flex-1 sm:flex-initial px-4 py-2 bg-primary text-primary-foreground text-xs font-semibold rounded-xl hover:opacity-90 flex items-center justify-center gap-1.5 shadow-sm"
+            className="flex-1 sm:flex-initial inline-flex items-center justify-center gap-1.5 h-9 px-5 rounded-full bg-primary text-primary-foreground text-xs font-semibold hover:opacity-90"
           >
-            <Download size={13} /> Download
+            <Download size={13} aria-hidden="true" />
+            Download PDF
           </button>
-          <button
-            onClick={handlePrint}
-            className="p-2 rounded-xl border border-border text-muted-foreground hover:text-primary hover:border-primary transition-all bg-background"
-            title="Print Resume"
-          >
+          <IconButton label="Print resume" size="sm" variant="surface" onClick={() => window.print()}>
             <Printer size={15} />
-          </button>
-          <button
-            onClick={handleShare}
-            className="p-2 rounded-xl border border-border text-muted-foreground hover:text-primary hover:border-primary transition-all bg-background"
-            title="Share Resume Link"
-          >
+          </IconButton>
+          <IconButton label="Share resume link" size="sm" variant="surface" onClick={handleShare}>
             <Share2 size={15} />
-          </button>
+          </IconButton>
         </div>
       </div>
 
-      {/* Render Panel */}
       {viewMode === "preview" ? (
-        <div className="bg-card border border-border rounded-2xl overflow-hidden shadow-md aspect-[1/1.4] w-full flex flex-col">
-          {/* Header */}
-          <div className="bg-background px-4 py-2 border-b border-border flex justify-between items-center text-xs text-muted-foreground font-mono">
+        <div className="surface-card overflow-hidden aspect-[1/1.38] w-full flex flex-col">
+          <div className="bg-surface px-4 py-2.5 border-b border-border flex justify-between items-center text-[11px] text-muted-foreground font-mono">
             <span>resume.pdf</span>
-            <span>PDF Viewer Context</span>
+            <span>Embedded PDF Viewer</span>
           </div>
-          
-          {/* Iframe preview */}
-          <iframe 
-            src={`${import.meta.env.BASE_URL}resume.pdf#toolbar=0`} 
-            className="w-full flex-1 border-none"
-            title="Resume PDF Frame"
+          <iframe
+            src={`${import.meta.env.BASE_URL}resume.pdf#toolbar=0`}
+            className="w-full flex-1 border-none bg-white"
+            title="Resume PDF preview"
           />
         </div>
       ) : (
-        /* ATS Plain Text View */
-        <div className="bg-card border border-border rounded-2xl p-6 md:p-8 shadow-md relative">
-          {/* Copy Button */}
-          <button
+        <div className="surface-card p-6 md:p-8 relative">
+          <IconButton
+            label="Copy ATS resume text"
+            size="sm"
+            variant="surface"
             onClick={handleCopyToClipboard}
-            className="absolute top-4 right-4 p-2 rounded-lg border border-border text-muted-foreground hover:text-primary bg-background transition-all"
-            title="Copy Text to Clipboard"
+            className="absolute top-5 right-5"
           >
             {copied ? <Check size={14} className="text-primary" /> : <Clipboard size={14} />}
-          </button>
-
-          <div className="mb-4">
-            <span className="text-[10px] uppercase font-mono font-bold tracking-widest text-primary">ATS Reader Friendly</span>
-            <h2 className="text-xl font-bold font-serif text-foreground mt-0.5">Resume Summary</h2>
-          </div>
-
-          <pre className="p-5 rounded-xl bg-background border border-border text-xs text-muted-foreground font-mono leading-relaxed whitespace-pre-wrap max-h-[600px] overflow-y-auto">
+          </IconButton>
+          <p className="text-eyebrow text-primary mb-1">ATS Reader Friendly</p>
+          <h2 className="text-xl font-display font-semibold text-foreground mb-5">
+            Plain-Text Summary
+          </h2>
+          <pre className="p-5 rounded-xl bg-surface border border-border text-xs text-muted-foreground font-mono leading-relaxed whitespace-pre-wrap max-h-[620px] overflow-y-auto">
             {resume.atsContent}
           </pre>
         </div>
       )}
-    </div>
+    </Container>
   );
 };
 

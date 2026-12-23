@@ -1,65 +1,69 @@
-import { useState, useEffect } from "react";
-import { GraduationCap, Code, Briefcase } from "lucide-react";
-import { useScrollAnimation } from "@/hooks/useScrollAnimation";
-import { getPortfolioData, AboutData } from "@/lib/portfolioData";
+import { ArrowRight, Briefcase, Code2, GraduationCap } from "lucide-react";
+import { Link } from "react-router-dom";
+import { usePortfolioStore } from "@/store/usePortfolioStore";
+import { Container, InfoCard, Reveal, SectionHeading, StaggerGrid, StaggerItem } from "@/components/design-system";
 
 const AboutSection = () => {
-  const { ref, isVisible } = useScrollAnimation();
-  const [data, setData] = useState<AboutData>(() => getPortfolioData().about);
-
-  useEffect(() => {
-    const handleUpdate = () => {
-      setData(getPortfolioData().about);
-    };
-    window.addEventListener("portfolioDataUpdate", handleUpdate);
-    return () => window.removeEventListener("portfolioDataUpdate", handleUpdate);
-  }, []);
+  const data = usePortfolioStore((state) => state.data.about);
 
   const getIcon = (type: string) => {
     switch (type) {
       case "education":
-        return GraduationCap;
+        return <GraduationCap size={18} aria-hidden="true" />;
       case "focus":
-        return Code;
+        return <Code2 size={18} aria-hidden="true" />;
       case "lookingFor":
       default:
-        return Briefcase;
+        return <Briefcase size={18} aria-hidden="true" />;
     }
   };
 
   return (
-    <section id="about" className="py-24 bg-card">
-      <div ref={ref} className={`container mx-auto px-4 transition-all duration-700 ${isVisible ? "opacity-100 translate-y-0" : "opacity-0 translate-y-8"}`}>
-        <h2 className={`text-3xl md:text-4xl font-bold font-serif text-center mb-4 ${isVisible ? "animate-fade-up" : "opacity-0"}`}>
-          About <span className="text-primary">Me</span>
-        </h2>
-        <div className="w-16 h-1 bg-primary mx-auto rounded-full mb-12" />
+    <section id="about" className="section-shell bg-surface/40">
+      <Container>
+        <div className="grid lg:grid-cols-12 gap-10 lg:gap-12 items-start">
+          <Reveal className="lg:col-span-5">
+            <SectionHeading
+              eyebrow="01 / About"
+              title="Engineering clean, reliable full-stack systems."
+              description={data.bio}
+              className="mb-8"
+            />
 
-        <div className="max-w-3xl mx-auto text-center mb-16">
-          <p className={`text-muted-foreground text-lg leading-relaxed ${isVisible ? "animate-fade-up" : "opacity-0"}`} style={{ animationDelay: "0.2s" }}>
-            {data.bio}
-          </p>
-        </div>
-
-        <div className="grid md:grid-cols-3 gap-8 max-w-4xl mx-auto">
-          {data.highlights.map((item, i) => {
-            const IconComponent = getIcon(item.iconType);
-            return (
-              <div
-                key={item.title}
-                className={`p-6 rounded-xl border border-border bg-background hover:border-primary transition-all duration-500 hover:-translate-y-2 group ${isVisible ? "animate-fade-up" : "opacity-0"}`}
-                style={{ animationDelay: `${0.3 + i * 0.15}s` }}
-              >
-                <div className="w-12 h-12 rounded-lg bg-accent flex items-center justify-center mb-4 group-hover:scale-110 transition-transform">
-                  <IconComponent className="text-accent-foreground" size={24} />
-                </div>
-                <h3 className="font-semibold text-foreground text-lg mb-2">{item.title}</h3>
-                <p className="text-muted-foreground text-sm whitespace-pre-line">{item.desc}</p>
+            {data.interests && data.interests.length > 0 && (
+              <div className="flex flex-wrap gap-2 mb-8">
+                {data.interests.slice(0, 6).map((interest) => (
+                  <span
+                    key={interest}
+                    className="px-3 py-1 rounded-full border border-border bg-card text-xs font-medium text-muted-foreground"
+                  >
+                    {interest}
+                  </span>
+                ))}
               </div>
-            );
-          })}
+            )}
+
+            <Link
+              to="/about"
+              className="inline-flex items-center gap-2 text-sm font-medium text-primary hover:gap-3 transition-all"
+            >
+              Read full profile <ArrowRight size={15} aria-hidden="true" />
+            </Link>
+          </Reveal>
+
+          <StaggerGrid className="lg:col-span-7 grid sm:grid-cols-2 lg:grid-cols-1 xl:grid-cols-3 gap-5">
+            {data.highlights.map((item) => (
+              <StaggerItem key={item.title}>
+                <InfoCard
+                  icon={getIcon(item.iconType)}
+                  title={item.title}
+                  description={item.desc}
+                />
+              </StaggerItem>
+            ))}
+          </StaggerGrid>
         </div>
-      </div>
+      </Container>
     </section>
   );
 };

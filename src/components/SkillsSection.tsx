@@ -1,49 +1,53 @@
-import { useState, useEffect } from "react";
-import { useScrollAnimation } from "@/hooks/useScrollAnimation";
-import { getPortfolioData, SkillCategory } from "@/lib/portfolioData";
+import { ArrowRight, Code2, Cpu, Database, Settings, Terminal } from "lucide-react";
+import { Link } from "react-router-dom";
+import { usePortfolioStore } from "@/store/usePortfolioStore";
+import { Container, Reveal, SectionHeading, SkillCard, StaggerGrid, StaggerItem } from "@/components/design-system";
+
+const getCategoryIcon = (title: string) => {
+  const t = title.toLowerCase();
+  if (t.includes("language")) return <Terminal size={17} aria-hidden="true" />;
+  if (t.includes("front")) return <Code2 size={17} aria-hidden="true" />;
+  if (t.includes("back") || t.includes("db") || t.includes("database"))
+    return <Database size={17} aria-hidden="true" />;
+  if (t.includes("tool") || t.includes("devops")) return <Settings size={17} aria-hidden="true" />;
+  return <Cpu size={17} aria-hidden="true" />;
+};
 
 const SkillsSection = () => {
-  const { ref, isVisible } = useScrollAnimation();
-  const [categories, setCategories] = useState<SkillCategory[]>(() => getPortfolioData().skills);
-
-  useEffect(() => {
-    const handleUpdate = () => {
-      setCategories(getPortfolioData().skills);
-    };
-    window.addEventListener("portfolioDataUpdate", handleUpdate);
-    return () => window.removeEventListener("portfolioDataUpdate", handleUpdate);
-  }, []);
+  const categories = usePortfolioStore((state) => state.data.skills);
 
   return (
-    <section id="skills" className="py-24">
-      <div ref={ref} className={`container mx-auto px-4 transition-all duration-700 ${isVisible ? "opacity-100 translate-y-0" : "opacity-0 translate-y-8"}`}>
-        <h2 className={`text-3xl md:text-4xl font-bold font-serif text-center mb-4 ${isVisible ? "animate-fade-up" : "opacity-0"}`}>
-          Technical <span className="text-primary">Skills</span>
-        </h2>
-        <div className="w-16 h-1 bg-primary mx-auto rounded-full mb-12" />
-
-        <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-6 max-w-5xl mx-auto">
-          {categories.map((cat, i) => (
-            <div
-              key={cat.title}
-              className={`p-6 rounded-xl border border-border bg-card hover:border-primary transition-all duration-500 hover:shadow-lg ${isVisible ? "animate-scale-in" : "opacity-0"}`}
-              style={{ animationDelay: `${0.1 + i * 0.1}s` }}
+    <section id="skills" className="section-shell bg-surface/40">
+      <Container>
+        <Reveal>
+          <div className="flex flex-col md:flex-row md:items-end justify-between gap-6 mb-12 md:mb-16">
+            <SectionHeading
+              eyebrow="03 / Capabilities"
+              title="Technical Stack"
+              description="Core languages, frameworks, databases, and developer tooling used across projects."
+              className="mb-0"
+            />
+            <Link
+              to="/skills"
+              className="inline-flex items-center gap-2 text-sm font-medium text-primary hover:gap-3 transition-all shrink-0"
             >
-              <h3 className="font-semibold text-foreground mb-4 text-lg">{cat.title}</h3>
-              <div className="flex flex-wrap gap-2">
-                {cat.skills.map((skill) => (
-                  <span
-                    key={skill}
-                    className="px-3 py-1.5 text-xs font-medium rounded-full bg-accent text-accent-foreground border border-border hover:border-primary hover:scale-105 transition-all duration-300 cursor-default"
-                  >
-                    {skill}
-                  </span>
-                ))}
-              </div>
-            </div>
+              Explore full stack <ArrowRight size={15} aria-hidden="true" />
+            </Link>
+          </div>
+        </Reveal>
+
+        <StaggerGrid className="grid sm:grid-cols-2 lg:grid-cols-4 gap-5">
+          {categories.map((cat) => (
+            <StaggerItem key={cat.title}>
+              <SkillCard
+                title={cat.title}
+                icon={getCategoryIcon(cat.title)}
+                skills={cat.skills}
+              />
+            </StaggerItem>
           ))}
-        </div>
-      </div>
+        </StaggerGrid>
+      </Container>
     </section>
   );
 };

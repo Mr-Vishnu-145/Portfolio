@@ -1,154 +1,110 @@
-import React, { useState, useEffect } from "react";
-import { getPortfolioData, AchievementItem } from "@/lib/portfolioData";
+import { useState } from "react";
+import { Award, Calendar, Code2, ExternalLink, Star, Users, Zap } from "lucide-react";
+import { usePortfolioStore } from "@/store/usePortfolioStore";
 import { sanitizeHref } from "@/lib/validation";
-import { Award, Zap, Code, Users, ExternalLink, Calendar, Star, Milestone } from "lucide-react";
-import { motion } from "framer-motion";
+import {
+  Badge,
+  Container,
+  EmptyState,
+  InfoCard,
+  SectionHeading,
+} from "@/components/design-system";
 
 const getCategoryIcon = (category: string) => {
   switch (category.toLowerCase()) {
     case "award":
-      return Award;
+      return <Award size={18} aria-hidden="true" />;
     case "hackathon":
-      return Zap;
+      return <Zap size={18} aria-hidden="true" />;
     case "contest":
-      return Code;
+      return <Code2 size={18} aria-hidden="true" />;
     case "contribution":
-      return Star;
-    case "leadership":
-    case "volunteer":
+      return <Star size={18} aria-hidden="true" />;
     default:
-      return Users;
+      return <Users size={18} aria-hidden="true" />;
   }
 };
 
 const Achievements = () => {
-  const [achievements, setAchievements] = useState<AchievementItem[]>(() => getPortfolioData().achievements);
+  const achievements = usePortfolioStore((state) => state.data.achievements);
   const [selectedCategory, setSelectedCategory] = useState<string>("All");
 
-  useEffect(() => {
-    setAchievements(getPortfolioData().achievements);
-    const handleUpdate = () => {
-      setAchievements(getPortfolioData().achievements);
-    };
-    window.addEventListener("portfolioDataUpdate", handleUpdate);
-    return () => window.removeEventListener("portfolioDataUpdate", handleUpdate);
-  }, []);
+  const categories = [
+    "All",
+    ...Array.from(new Set(achievements.map((a) => a.category).filter(Boolean))),
+  ];
 
-  const categories = ["All", "Hackathon", "Contest", "Contribution", "Leadership"];
-
-  const filteredAchievements = achievements.filter(ach => {
-    return selectedCategory === "All" || ach.category.toLowerCase() === selectedCategory.toLowerCase();
-  });
-
-  const containerVariants = {
-    hidden: { opacity: 0 },
-    visible: {
-      opacity: 1,
-      transition: { staggerChildren: 0.1 }
-    }
-  };
-
-  const itemVariants = {
-    hidden: { opacity: 0, scale: 0.95, y: 15 },
-    visible: { opacity: 1, scale: 1, y: 0, transition: { duration: 0.4, ease: "easeOut" } }
-  };
+  const filteredAchievements = achievements.filter(
+    (ach) => selectedCategory === "All" || ach.category.toLowerCase() === selectedCategory.toLowerCase()
+  );
 
   return (
-    <div className="container mx-auto px-4 py-8 max-w-4xl">
-      {/* Title */}
-      <div className="text-center mb-12">
-        <h1 className="text-4xl md:text-5xl font-bold font-serif text-foreground mb-3">
-          Honors & <span className="text-primary">Achievements</span>
-        </h1>
-        <div className="w-20 h-1 bg-gradient-to-r from-primary to-accent-foreground mx-auto rounded-full" />
-        <p className="text-muted-foreground mt-4 max-w-xl mx-auto">
-          Explore my contest rewards, technical competition achievements, coding rankings, and volunteer leadership.
-        </p>
-      </div>
+    <Container size="narrow" className="py-10">
+      <SectionHeading
+        eyebrow="Recognition"
+        title="Achievements"
+        description="Hackathons, coding contests, open-source contributions, and leadership roles."
+        align="center"
+      />
 
-      {/* Category filters */}
-      <div className="flex justify-center flex-wrap gap-2 mb-10 bg-card border border-border p-3 rounded-xl max-w-md mx-auto">
-        {categories.map(cat => (
-          <button
-            key={cat}
-            onClick={() => setSelectedCategory(cat)}
-            className={`px-3 py-1 rounded-lg text-xs font-semibold border ${
-              selectedCategory === cat
-                ? "bg-primary border-primary text-primary-foreground"
-                : "bg-background border-border text-muted-foreground hover:text-primary hover:border-primary"
-            }`}
-          >
-            {cat}
-          </button>
-        ))}
-      </div>
-
-      {/* Achievements Grid */}
-      <motion.div 
-        variants={containerVariants}
-        initial="hidden"
-        animate="visible"
-        className="grid md:grid-cols-2 gap-6"
-      >
-        {filteredAchievements.map((ach, idx) => {
-          const IconComponent = getCategoryIcon(ach.category);
-          return (
-            <motion.div
-              key={ach.id || ach.title + idx}
-              variants={itemVariants}
-              className="bg-card border border-border rounded-xl p-5 hover:border-primary hover:shadow-md transition-all duration-300 relative group flex flex-col justify-between"
+      {categories.length > 1 && (
+        <div className="flex justify-center flex-wrap gap-2 mb-10">
+          {categories.map((cat) => (
+            <button
+              key={cat}
+              type="button"
+              onClick={() => setSelectedCategory(cat)}
+              className={`h-9 px-4 rounded-full text-xs font-medium border transition-colors ${
+                selectedCategory === cat
+                  ? "bg-primary border-primary text-primary-foreground"
+                  : "bg-surface border-border text-muted-foreground hover:border-primary/45 hover:text-foreground"
+              }`}
             >
-              <div className="space-y-3">
-                {/* Header Icon + Date */}
-                <div className="flex justify-between items-center">
-                  <div className="w-10 h-10 rounded-lg bg-background border border-border flex items-center justify-center text-primary group-hover:scale-110 transition-transform duration-300">
-                    <IconComponent size={20} />
-                  </div>
-                  <span className="text-[10px] font-mono text-muted-foreground flex items-center gap-1">
-                    <Calendar size={12} /> {ach.date}
+              {cat}
+            </button>
+          ))}
+        </div>
+      )}
+
+      {filteredAchievements.length > 0 ? (
+        <div className="grid md:grid-cols-2 gap-6">
+          {filteredAchievements.map((ach, idx) => {
+            const safeLink = sanitizeHref(ach.link);
+            return (
+              <InfoCard
+                key={ach.id || ach.title + idx}
+                icon={getCategoryIcon(ach.category)}
+                title={ach.title}
+                subtitle={ach.organization}
+                description={ach.description}
+                meta={<Badge variant="accent">{ach.category}</Badge>}
+              >
+                <div className="flex items-center justify-between gap-4 mt-auto pt-5 border-t border-border/60 text-xs font-mono text-muted-foreground">
+                  <span className="inline-flex items-center gap-1.5">
+                    <Calendar size={12} aria-hidden="true" /> {ach.date}
                   </span>
+                  {safeLink && (
+                    <a
+                      href={safeLink}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="inline-flex items-center gap-1 text-primary font-medium hover:underline"
+                    >
+                      Details <ExternalLink size={11} aria-hidden="true" />
+                    </a>
+                  )}
                 </div>
-
-                {/* Content */}
-                <div>
-                  <span className="text-[9px] uppercase font-mono font-bold tracking-widest text-primary block">
-                    {ach.category}
-                  </span>
-                  <h3 className="text-base font-bold text-foreground font-serif leading-snug mt-1 group-hover:text-primary transition-colors">
-                    {ach.title}
-                  </h3>
-                  <p className="text-xs text-muted-foreground font-semibold mt-1">
-                    {ach.organization}
-                  </p>
-                  <p className="text-xs text-muted-foreground leading-relaxed mt-3">
-                    {ach.description}
-                  </p>
-                </div>
-              </div>
-
-              {sanitizeHref(ach.link) && (
-                <div className="pt-4 mt-4 border-t border-border/40">
-                  <a
-                    href={sanitizeHref(ach.link)}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="inline-flex items-center gap-1 text-[10px] text-primary font-bold hover:underline"
-                  >
-                    View proof of ranking <ExternalLink size={10} />
-                  </a>
-                </div>
-              )}
-            </motion.div>
-          );
-        })}
-
-        {filteredAchievements.length === 0 && (
-          <div className="col-span-full text-center py-16 bg-card border border-dashed border-border rounded-xl">
-            <p className="text-muted-foreground text-sm">No items logged under this category.</p>
-          </div>
-        )}
-      </motion.div>
-    </div>
+              </InfoCard>
+            );
+          })}
+        </div>
+      ) : (
+        <EmptyState
+          title="No achievements in this category"
+          description="Select All to view all recorded achievements."
+        />
+      )}
+    </Container>
   );
 };
 

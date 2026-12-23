@@ -1,4 +1,3 @@
-import React from "react";
 import Navbar from "@/components/Navbar";
 import HeroSection from "@/components/HeroSection";
 import AboutSection from "@/components/AboutSection";
@@ -11,6 +10,7 @@ import CertificationsSection from "@/components/CertificationsSection";
 import ContactSection from "@/components/ContactSection";
 import Footer from "@/components/Footer";
 import BackToTop from "@/components/BackToTop";
+import { SectionDivider } from "@/components/design-system";
 import { usePortfolioStore } from "@/store/usePortfolioStore";
 import { getSectionVisibility } from "@/lib/portfolioData";
 
@@ -19,17 +19,59 @@ const Index = () => {
   const visibility = getSectionVisibility(data);
 
   return (
-    <div className="min-h-screen bg-background">
+    <div className="min-h-screen bg-background text-foreground">
       <Navbar />
-      <HeroSection />
-      {visibility.about && <AboutSection />}
-      {visibility.skills && <SkillsSection />}
-      {visibility.projects && <ProjectsSection />}
-      {visibility.experience && <ExperienceSection />}
-      {visibility.education && <EducationSection />}
-      {visibility.achievements && <AchievementsSection />}
-      {visibility.certifications && <CertificationsSection />}
-      {visibility.contact && <ContactSection />}
+      <main>
+        <HeroSection />
+        {visibility.about && (
+          <>
+            <SectionDivider />
+            <AboutSection />
+          </>
+        )}
+        {visibility.projects && (
+          <>
+            <SectionDivider />
+            <ProjectsSection />
+          </>
+        )}
+        {visibility.skills && (
+          <>
+            <SectionDivider />
+            <SkillsSection />
+          </>
+        )}
+        {visibility.experience && (
+          <>
+            <SectionDivider />
+            <ExperienceSection />
+          </>
+        )}
+        {visibility.education && (
+          <>
+            <SectionDivider />
+            <EducationSection />
+          </>
+        )}
+        {visibility.achievements && (
+          <>
+            <SectionDivider />
+            <AchievementsSection />
+          </>
+        )}
+        {visibility.certifications && (
+          <>
+            <SectionDivider />
+            <CertificationsSection />
+          </>
+        )}
+        {visibility.contact && (
+          <>
+            <SectionDivider />
+            <ContactSection />
+          </>
+        )}
+      </main>
       <Footer />
       <BackToTop />
     </div>

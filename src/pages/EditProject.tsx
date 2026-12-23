@@ -234,18 +234,18 @@ const EditProject = () => {
       {/* Tabs Layout */}
       <div className="bg-card border border-border rounded-xl p-5 shadow-sm space-y-6">
         <div className="flex flex-wrap gap-1 border-b border-border pb-3">
-          {[
+          {([
             { id: "basic", label: "Basic Info" },
             { id: "timeline", label: "Timeline & Role" },
             { id: "context", label: "Problem & Goal" },
             { id: "architecture", label: "Architecture" },
             { id: "details", label: "Auth & Security" },
             { id: "challenges", label: "Challenges & Lessons" }
-          ].map(subTab => (
+          ] as const).map(subTab => (
             <button
               key={subTab.id}
               type="button"
-              onClick={() => setProjectFormTab(subTab.id as any)}
+              onClick={() => setProjectFormTab(subTab.id)}
               className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-all ${
                 projectFormTab === subTab.id
                   ? "bg-primary text-primary-foreground shadow-sm"
@@ -418,7 +418,7 @@ const EditProject = () => {
                 <label className="text-[10px] uppercase text-muted-foreground font-semibold">Status</label>
                 <select
                   value={project.status || "Completed"}
-                  onChange={(e) => setProject({ ...project, status: e.target.value as any })}
+                  onChange={(e) => setProject({ ...project, status: e.target.value as NonNullable<ProjectData["status"]> })}
                   className="w-full px-3 py-2 text-sm rounded-lg border border-border bg-background text-foreground focus:outline-none"
                 >
                   <option value="Completed">Completed</option>

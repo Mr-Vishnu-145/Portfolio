@@ -1,80 +1,99 @@
-import { useState, useEffect } from "react";
-import { Mail, Phone, Github, Linkedin } from "lucide-react";
-import { useScrollAnimation } from "@/hooks/useScrollAnimation";
-import { getPortfolioData, HeroData } from "@/lib/portfolioData";
+import { ArrowRight, Github, Linkedin, Mail, Phone } from "lucide-react";
+import { Link } from "react-router-dom";
+import { usePortfolioStore } from "@/store/usePortfolioStore";
+import { sanitizeHref } from "@/lib/validation";
+import { Container, Reveal, SectionHeading } from "@/components/design-system";
 
 const ContactSection = () => {
-  const { ref, isVisible } = useScrollAnimation();
-  const [data, setData] = useState<HeroData>(() => getPortfolioData().hero);
+  const data = usePortfolioStore((state) => state.data.hero);
+  const extra = usePortfolioStore((state) => state.data.contactExtra);
 
-  useEffect(() => {
-    const handleUpdate = () => {
-      setData(getPortfolioData().hero);
-    };
-    window.addEventListener("portfolioDataUpdate", handleUpdate);
-    return () => window.removeEventListener("portfolioDataUpdate", handleUpdate);
-  }, []);
+  const githubUrl = sanitizeHref(data.github);
+  const linkedinUrl = sanitizeHref(data.linkedin);
 
   const contactItems = [
-    { 
-      icon: Mail, 
-      label: "Email", 
-      value: data.email || "Not Provided", 
-      href: `mailto:${data.email}`, 
-      show: !!data.email 
+    data.email && {
+      icon: Mail,
+      label: "Email",
+      value: data.email,
+      href: `mailto:${data.email}`,
+      external: false,
     },
-    { 
-      icon: Phone, 
-      label: "Phone", 
-      value: data.phone || "Not Provided", 
-      href: `tel:${data.phone ? data.phone.replace(/[^+\d]/g, "") : ""}`, 
-      show: !!data.phone 
+    data.phone && {
+      icon: Phone,
+      label: "Phone",
+      value: data.phone,
+      href: `tel:${data.phone.replace(/[^+\d]/g, "")}`,
+      external: false,
     },
-    { 
-      icon: Github, 
-      label: "GitHub", 
-      value: data.github ? data.github.replace(/https?:\/\/(www\.)?github\.com\//, "").replace(/\/$/, "") : "Not Provided", 
-      href: data.github, 
-      show: !!data.github 
+    githubUrl && {
+      icon: Github,
+      label: "GitHub",
+      value: githubUrl.replace(/https?:\/\/(www\.)?github\.com\//, "").replace(/\/$/, ""),
+      href: githubUrl,
+      external: true,
     },
-    { 
-      icon: Linkedin, 
-      label: "LinkedIn", 
-      value: data.linkedin ? data.linkedin.replace(/https?:\/\/(www\.)?linkedin\.com\/in\//, "").replace(/\/$/, "") : "Not Provided", 
-      href: data.linkedin, 
-      show: !!data.linkedin 
+    linkedinUrl && {
+      icon: Linkedin,
+      label: "LinkedIn",
+      value: linkedinUrl.replace(/https?:\/\/(www\.)?linkedin\.com\/in\//, "").replace(/\/$/, ""),
+      href: linkedinUrl,
+      external: true,
     },
-  ].filter(item => item.show);
+  ].filter(Boolean) as Array<{
+    icon: typeof Mail;
+    label: string;
+    value: string;
+    href: string;
+    external: boolean;
+  }>;
 
   return (
-    <section id="contact" className="py-24 bg-card">
-      <div ref={ref} className={`container mx-auto px-4 transition-all duration-700 ${isVisible ? "opacity-100 translate-y-0" : "opacity-0 translate-y-8"}`}>
-        <h2 className={`text-3xl md:text-4xl font-bold font-serif text-center mb-4 ${isVisible ? "animate-fade-up" : "opacity-0"}`}>
-          Get In <span className="text-primary">Touch</span>
-        </h2>
-        <div className="w-16 h-1 bg-primary mx-auto rounded-full mb-12" />
+    <section id="contact" className="section-shell bg-background">
+      <Container>
+        <Reveal>
+          <div className="surface-card p-8 md:p-12 lg:p-14 grid lg:grid-cols-12 gap-10 items-center">
+            <div className="lg:col-span-6">
+              <SectionHeading
+                eyebrow="08 / Contact"
+                title="Let's build something reliable together."
+                description={extra.availability || "Open to full-stack engineering opportunities and collaborations."}
+                className="mb-8"
+              />
+              <Link
+                to="/contact"
+                className="inline-flex items-center gap-2 h-11 px-6 rounded-full bg-primary text-primary-foreground font-semibold text-sm shadow-glow hover:opacity-90 transition-opacity"
+              >
+                Send a message <ArrowRight size={15} aria-hidden="true" />
+              </Link>
+            </div>
 
-        <div className="max-w-2xl mx-auto grid sm:grid-cols-2 gap-6">
-          {contactItems.map((item, i) => (
-            <a
-              key={item.label}
-              href={item.href}
-              target={item.href.startsWith("http") ? "_blank" : undefined}
-              rel="noopener noreferrer"
-              className={`flex items-center gap-4 p-5 rounded-xl border border-border bg-background hover:border-primary transition-all duration-500 hover:-translate-y-1 group ${isVisible ? "animate-fade-up" : "opacity-0"}`}
-              style={{ animationDelay: `${0.1 + i * 0.1}s` }}
-            >
-              <div className="w-12 h-12 rounded-lg bg-accent flex items-center justify-center group-hover:scale-110 transition-transform">
-                <item.icon size={20} className="text-accent-foreground" />
-              </div>
-              <div>
-                <p className="text-xs text-muted-foreground">{item.label}</p>
-                <p className="text-sm font-medium text-foreground group-hover:text-primary transition-colors">{item.value}</p>
-              </div>
-            </a>
-          ))}
-        </div>
-      </div>
+            <div className="lg:col-span-6 grid sm:grid-cols-2 gap-4">
+              {contactItems.map((item) => (
+                <a
+                  key={item.label}
+                  href={item.href}
+                  target={item.external ? "_blank" : undefined}
+                  rel={item.external ? "noopener noreferrer" : undefined}
+                  className="flex items-center gap-3.5 p-4 rounded-xl border border-border bg-surface/60 hover:border-primary/45 transition-all group"
+                >
+                  <div className="w-10 h-10 rounded-lg border border-border bg-card flex items-center justify-center text-primary shrink-0">
+                    <item.icon size={17} aria-hidden="true" />
+                  </div>
+                  <div className="min-w-0">
+                    <p className="text-[10px] font-mono uppercase tracking-[0.14em] text-muted-foreground">
+                      {item.label}
+                    </p>
+                    <p className="text-sm font-medium text-foreground truncate group-hover:text-primary transition-colors">
+                      {item.value}
+                    </p>
+                  </div>
+                </a>
+              ))}
+            </div>
+          </div>
+        </Reveal>
+      </Container>
     </section>
   );
 };

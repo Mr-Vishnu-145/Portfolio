@@ -1,14 +1,15 @@
-import React, { useState, useEffect } from "react";
-import { getPortfolioData, ContactExtraData, HeroData } from "@/lib/portfolioData";
-import { Mail, Phone, MapPin, Send, Clock, Globe } from "lucide-react";
+import React, { useState } from "react";
+import { CheckCircle2, Clock, Github, Linkedin, Mail, MapPin, Phone, Send } from "lucide-react";
 import { toast } from "sonner";
-import { motion } from "framer-motion";
+import { usePortfolioStore } from "@/store/usePortfolioStore";
 import { saveContactMessage } from "@/lib/turso";
-import { contactFormSchema } from "@/lib/validation";
+import { contactFormSchema, sanitizeHref } from "@/lib/validation";
+import { Container, SectionHeading, SocialLink } from "@/components/design-system";
 
 const Contact = () => {
-  const [hero, setHero] = useState<HeroData>(() => getPortfolioData().hero);
-  const [extra, setExtra] = useState<ContactExtraData>(() => getPortfolioData().contactExtra);
+  const hero = usePortfolioStore((state) => state.data.hero);
+  const extra = usePortfolioStore((state) => state.data.contactExtra);
+
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
   const [subject, setSubject] = useState("");
@@ -16,24 +17,15 @@ const Contact = () => {
   const [website, setWebsite] = useState(""); // Honeypot spam trap
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [submitted, setSubmitted] = useState(false);
 
-  useEffect(() => {
-    const p = getPortfolioData();
-    setHero(p.hero);
-    setExtra(p.contactExtra);
-
-    const handleUpdate = () => {
-      const updated = getPortfolioData();
-      setHero(updated.hero);
-      setExtra(updated.contactExtra);
-    };
-    window.addEventListener("portfolioDataUpdate", handleUpdate);
-    return () => window.removeEventListener("portfolioDataUpdate", handleUpdate);
-  }, []);
+  const githubUrl = sanitizeHref(hero.github);
+  const linkedinUrl = sanitizeHref(hero.linkedin);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setFieldErrors({});
+    setSubmitted(false);
 
     const validation = contactFormSchema.safeParse({
       name,
@@ -55,7 +47,6 @@ const Contact = () => {
     }
 
     setIsSubmitting(true);
-
     try {
       const result = await saveContactMessage(
         validation.data.name,
@@ -65,7 +56,8 @@ const Contact = () => {
         validation.data.website
       );
       if (result.success) {
-        toast.success(result.message || "Thank you! Your message has been sent successfully.");
+        setSubmitted(true);
+        toast.success(result.message || "Message sent successfully!");
         setName("");
         setEmail("");
         setSubject("");
@@ -81,124 +73,117 @@ const Contact = () => {
     }
   };
 
-  const containerVariants = {
-    hidden: { opacity: 0 },
-    visible: {
-      opacity: 1,
-      transition: { staggerChildren: 0.1 }
-    }
-  };
-
-  const itemVariants = {
-    hidden: { opacity: 0, y: 15 },
-    visible: { opacity: 1, y: 0, transition: { duration: 0.5, ease: "easeOut" } }
-  };
-
   return (
-    <div className="container mx-auto px-4 py-8 max-w-5xl">
-      {/* Title */}
-      <div className="text-center mb-12">
-        <h1 className="text-4xl md:text-5xl font-bold font-serif text-foreground mb-3">
-          Get in <span className="text-primary">Touch</span>
-        </h1>
-        <div className="w-20 h-1 bg-gradient-to-r from-primary to-accent-foreground mx-auto rounded-full" />
-        <p className="text-muted-foreground mt-4 max-w-xl mx-auto">
-          Interested in working together or hiring me? Send a message and let's start a conversation.
-        </p>
-      </div>
+    <Container className="py-10">
+      <SectionHeading
+        eyebrow="Get In Touch"
+        title="Contact"
+        description="Interested in discussing a role, engineering collaboration, or project? Reach out directly."
+        align="center"
+      />
 
-      <motion.div
-        variants={containerVariants}
-        initial="hidden"
-        animate="visible"
-        className="grid md:grid-cols-5 gap-8"
-      >
-        {/* Info Sidebar */}
-        <motion.div variants={itemVariants} className="md:col-span-2 space-y-6">
-          {/* Availability Widget */}
-          <div className="bg-card border border-border p-5 rounded-2xl shadow-sm relative overflow-hidden">
-            <div className="absolute top-0 left-0 bottom-0 w-1 bg-primary" />
-            <div className="flex items-start gap-3">
-              <Clock className="text-primary shrink-0 mt-0.5" size={18} />
-              <div>
-                <h4 className="font-bold text-foreground text-sm font-serif">Work Availability</h4>
-                <p className="text-xs text-primary font-semibold mt-1">{extra.availability}</p>
-                <span className="text-[10px] text-muted-foreground block mt-1.5 font-mono">
-                  Response Speed: {extra.responseTime}
-                </span>
-              </div>
-            </div>
-          </div>
-
-          {/* Contact Details */}
-          <div className="bg-card border border-border p-6 rounded-2xl shadow-sm space-y-6">
-            <h3 className="text-lg font-bold font-serif text-foreground mb-4">Contact Info</h3>
-
-            <div className="space-y-4 text-xs">
-              <a
-                href={`mailto:${hero.email}`}
-                className="flex items-center gap-3 text-muted-foreground hover:text-primary transition-colors group"
-              >
-                <div className="w-8 h-8 rounded-lg bg-background border border-border flex items-center justify-center text-primary group-hover:scale-105 transition-transform">
-                  <Mail size={15} />
-                </div>
+      <div className="grid lg:grid-cols-12 gap-8 max-w-5xl mx-auto">
+        {/* Sidebar Details */}
+        <aside className="lg:col-span-5 space-y-5">
+          {extra.availability && (
+            <div className="surface-card p-6 border-l-2 border-l-primary">
+              <div className="flex items-start gap-3">
+                <Clock className="text-primary shrink-0 mt-0.5" size={18} aria-hidden="true" />
                 <div>
-                  <span className="text-[9px] uppercase tracking-wider text-muted-foreground block">Email Address</span>
-                  <span className="font-mono text-foreground font-semibold">{hero.email}</span>
-                </div>
-              </a>
-
-              <a
-                href={`tel:${hero.phone ? hero.phone.replace(/[^+\d]/g, "") : ""}`}
-                className="flex items-center gap-3 text-muted-foreground hover:text-primary transition-colors group"
-              >
-                <div className="w-8 h-8 rounded-lg bg-background border border-border flex items-center justify-center text-primary group-hover:scale-105 transition-transform">
-                  <Phone size={15} />
-                </div>
-                <div>
-                  <span className="text-[9px] uppercase tracking-wider text-muted-foreground block">Phone Contact</span>
-                  <span className="font-mono text-foreground font-semibold">{hero.phone}</span>
-                </div>
-              </a>
-
-              <div className="flex items-center gap-3 text-muted-foreground group">
-                <div className="w-8 h-8 rounded-lg bg-background border border-border flex items-center justify-center text-primary">
-                  <MapPin size={15} />
-                </div>
-                <div>
-                  <span className="text-[9px] uppercase tracking-wider text-muted-foreground block">Location</span>
-                  <span className="text-foreground font-semibold">{extra.location}</span>
+                  <p className="text-eyebrow text-primary mb-1.5">Availability</p>
+                  <p className="text-sm font-medium text-foreground">{extra.availability}</p>
+                  {extra.responseTime && (
+                    <p className="text-xs text-muted-foreground font-mono mt-1.5">
+                      {extra.responseTime}
+                    </p>
+                  )}
                 </div>
               </div>
             </div>
-          </div>
+          )}
 
-          {/* Map / Location visual */}
-          <div className="bg-card border border-border p-4 rounded-2xl shadow-sm h-48 relative overflow-hidden flex flex-col justify-end text-xs text-foreground font-mono">
-            <div className="absolute inset-0 bg-gradient-to-t from-background/90 via-transparent to-transparent z-10" />
-            <div className="absolute inset-0 opacity-20 bg-[radial-gradient(#e5e7eb_1px,transparent_1px)] [background-size:16px_16px] dark:bg-[radial-gradient(#334155_1px,transparent_1px)]" />
-            <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 flex items-center justify-center z-0">
-              <div className="w-12 h-12 rounded-full bg-primary/10 border border-primary/30 flex items-center justify-center animate-ping absolute" />
-              <div className="w-6 h-6 rounded-full bg-primary border-2 border-background shadow-md z-10" />
+          <div className="surface-card p-6 space-y-5">
+            <h2 className="font-display font-semibold text-foreground text-base">Direct Channels</h2>
+
+            <div className="space-y-4">
+              {hero.email && (
+                <a
+                  href={`mailto:${hero.email}`}
+                  className="flex items-center gap-3.5 text-muted-foreground hover:text-primary transition-colors group"
+                >
+                  <div className="w-10 h-10 rounded-xl bg-surface border border-border flex items-center justify-center text-primary shrink-0">
+                    <Mail size={16} aria-hidden="true" />
+                  </div>
+                  <div className="min-w-0">
+                    <p className="text-[10px] font-mono uppercase tracking-[0.14em]">Email</p>
+                    <p className="text-sm font-medium text-foreground truncate group-hover:text-primary transition-colors">
+                      {hero.email}
+                    </p>
+                  </div>
+                </a>
+              )}
+
+              {hero.phone && (
+                <a
+                  href={`tel:${hero.phone.replace(/[^+\d]/g, "")}`}
+                  className="flex items-center gap-3.5 text-muted-foreground hover:text-primary transition-colors group"
+                >
+                  <div className="w-10 h-10 rounded-xl bg-surface border border-border flex items-center justify-center text-primary shrink-0">
+                    <Phone size={16} aria-hidden="true" />
+                  </div>
+                  <div>
+                    <p className="text-[10px] font-mono uppercase tracking-[0.14em]">Phone</p>
+                    <p className="text-sm font-medium text-foreground group-hover:text-primary transition-colors">
+                      {hero.phone}
+                    </p>
+                  </div>
+                </a>
+              )}
+
+              {extra.location && (
+                <div className="flex items-center gap-3.5 text-muted-foreground">
+                  <div className="w-10 h-10 rounded-xl bg-surface border border-border flex items-center justify-center text-primary shrink-0">
+                    <MapPin size={16} aria-hidden="true" />
+                  </div>
+                  <div>
+                    <p className="text-[10px] font-mono uppercase tracking-[0.14em]">Location</p>
+                    <p className="text-sm font-medium text-foreground">{extra.location.trim()}</p>
+                  </div>
+                </div>
+              )}
             </div>
 
-            <div className="relative z-10 p-2">
-              <p className="font-bold flex items-center gap-1"><Globe size={13} className="text-primary" /> Coimbatore</p>
-              <p className="text-[10px] text-muted-foreground mt-0.5">Tamil Nadu, India</p>
-            </div>
+            {(githubUrl || linkedinUrl) && (
+              <div className="flex items-center gap-2.5 pt-4 border-t border-border/60">
+                {githubUrl && <SocialLink href={githubUrl} label="GitHub" icon={<Github size={16} />} />}
+                {linkedinUrl && <SocialLink href={linkedinUrl} label="LinkedIn" icon={<Linkedin size={16} />} />}
+              </div>
+            )}
           </div>
-        </motion.div>
+        </aside>
 
-        {/* Message Form */}
-        <motion.div variants={itemVariants} className="md:col-span-3">
-          <div className="bg-card border border-border p-6 md:p-8 rounded-2xl shadow-sm space-y-6">
+        {/* Form */}
+        <div className="lg:col-span-7">
+          <div className="surface-card p-7 md:p-8 space-y-6">
             <div>
-              <h3 className="text-xl font-bold font-serif text-foreground">Send Message</h3>
-              <p className="text-xs text-muted-foreground mt-1">Fields marked with * are required.</p>
+              <h2 className="text-xl font-display font-semibold text-foreground">Send a Message</h2>
+              <p className="text-xs text-muted-foreground mt-1">
+                Fields marked with * are required. Validated client- and server-side.
+              </p>
             </div>
 
-            <form onSubmit={handleSubmit} className="space-y-4 text-xs" noValidate>
-              {/* Hidden honeypot field to trap automated spam bots */}
+            {submitted && (
+              <div
+                role="status"
+                className="flex items-center gap-2.5 p-4 rounded-xl border border-success/30 bg-success/10 text-success text-sm"
+              >
+                <CheckCircle2 size={17} aria-hidden="true" />
+                <span>Your message has been delivered. Thank you for reaching out.</span>
+              </div>
+            )}
+
+            <form onSubmit={handleSubmit} className="space-y-4" noValidate>
+              {/* Hidden honeypot */}
               <div className="hidden" aria-hidden="true">
                 <label htmlFor="contact-website">Website</label>
                 <input
@@ -213,7 +198,9 @@ const Contact = () => {
 
               <div className="grid sm:grid-cols-2 gap-4">
                 <div className="space-y-1.5">
-                  <label htmlFor="contact-name" className="font-semibold text-muted-foreground">Your Name *</label>
+                  <label htmlFor="contact-name" className="text-xs font-medium text-muted-foreground">
+                    Your Name *
+                  </label>
                   <input
                     id="contact-name"
                     type="text"
@@ -221,15 +208,16 @@ const Contact = () => {
                     onChange={(e) => setName(e.target.value)}
                     placeholder="Enter your name"
                     maxLength={120}
-                    className="w-full px-3.5 py-2.5 rounded-lg border border-border bg-background text-foreground focus:outline-none focus:ring-1 focus:ring-primary focus:border-transparent transition-all"
+                    className="w-full h-11 px-3.5 text-sm rounded-xl border border-border bg-background text-foreground focus:outline-none focus:ring-2 focus:ring-ring"
                     required
                   />
-                  {fieldErrors.name && (
-                    <p className="text-[11px] text-destructive">{fieldErrors.name}</p>
-                  )}
+                  {fieldErrors.name && <p className="text-xs text-error">{fieldErrors.name}</p>}
                 </div>
+
                 <div className="space-y-1.5">
-                  <label htmlFor="contact-email" className="font-semibold text-muted-foreground">Email Address *</label>
+                  <label htmlFor="contact-email" className="text-xs font-medium text-muted-foreground">
+                    Email Address *
+                  </label>
                   <input
                     id="contact-email"
                     type="email"
@@ -237,70 +225,71 @@ const Contact = () => {
                     onChange={(e) => setEmail(e.target.value)}
                     placeholder="name@example.com"
                     maxLength={254}
-                    className="w-full px-3.5 py-2.5 rounded-lg border border-border bg-background text-foreground focus:outline-none focus:ring-1 focus:ring-primary focus:border-transparent transition-all"
+                    className="w-full h-11 px-3.5 text-sm rounded-xl border border-border bg-background text-foreground focus:outline-none focus:ring-2 focus:ring-ring"
                     required
                   />
-                  {fieldErrors.email && (
-                    <p className="text-[11px] text-destructive">{fieldErrors.email}</p>
-                  )}
+                  {fieldErrors.email && <p className="text-xs text-error">{fieldErrors.email}</p>}
                 </div>
               </div>
 
               <div className="space-y-1.5">
-                <label htmlFor="contact-subject" className="font-semibold text-muted-foreground">Subject</label>
+                <label htmlFor="contact-subject" className="text-xs font-medium text-muted-foreground">
+                  Subject
+                </label>
                 <input
                   id="contact-subject"
                   type="text"
                   value={subject}
                   onChange={(e) => setSubject(e.target.value)}
-                  placeholder="Enter message subject"
+                  placeholder="Role inquiry, collaboration, feedback..."
                   maxLength={180}
-                  className="w-full px-3.5 py-2.5 rounded-lg border border-border bg-background text-foreground focus:outline-none focus:ring-1 focus:ring-primary focus:border-transparent transition-all"
+                  className="w-full h-11 px-3.5 text-sm rounded-xl border border-border bg-background text-foreground focus:outline-none focus:ring-2 focus:ring-ring"
                 />
-                {fieldErrors.subject && (
-                  <p className="text-[11px] text-destructive">{fieldErrors.subject}</p>
-                )}
+                {fieldErrors.subject && <p className="text-xs text-error">{fieldErrors.subject}</p>}
               </div>
 
               <div className="space-y-1.5">
-                <label htmlFor="contact-message" className="font-semibold text-muted-foreground">Message Body *</label>
+                <label htmlFor="contact-message" className="text-xs font-medium text-muted-foreground">
+                  Message *
+                </label>
                 <textarea
                   id="contact-message"
                   value={message}
                   onChange={(e) => setMessage(e.target.value)}
-                  placeholder="Type your message details..."
+                  placeholder="Share details about your inquiry..."
                   rows={5}
                   maxLength={4000}
-                  className="w-full px-3.5 py-2.5 rounded-lg border border-border bg-background text-foreground focus:outline-none focus:ring-1 focus:ring-primary focus:border-transparent transition-all leading-relaxed"
+                  className="w-full px-3.5 py-3 text-sm rounded-xl border border-border bg-background text-foreground focus:outline-none focus:ring-2 focus:ring-ring leading-relaxed"
                   required
                 />
-                {fieldErrors.message && (
-                  <p className="text-[11px] text-destructive">{fieldErrors.message}</p>
-                )}
+                {fieldErrors.message && <p className="text-xs text-error">{fieldErrors.message}</p>}
               </div>
 
               <div className="flex flex-col sm:flex-row gap-3 pt-2">
                 <button
                   type="submit"
                   disabled={isSubmitting}
-                  className="flex-1 py-3 px-4 bg-primary text-primary-foreground font-semibold rounded-xl hover:opacity-95 disabled:opacity-50 transition-opacity flex items-center justify-center gap-2 shadow-sm text-xs"
+                  className="flex-1 inline-flex items-center justify-center gap-2 h-11 px-6 rounded-full bg-primary text-primary-foreground text-sm font-semibold shadow-glow hover:opacity-90 disabled:opacity-50 transition-opacity"
                 >
-                  <Send size={13} />
-                  {isSubmitting ? "Sending message..." : "Send Message"}
+                  <Send size={14} aria-hidden="true" />
+                  {isSubmitting ? "Sending..." : "Send Message"}
                 </button>
-                <a
-                  href={`mailto:${hero.email}?subject=${encodeURIComponent(subject || 'Portfolio Inquiry')}&body=${encodeURIComponent(`Hi ${hero.name},\n\n${message}\n\nFrom: ${name || ''} (${email || ''})`)}`}
-                  className="px-4 py-3 border border-border bg-background text-foreground font-semibold rounded-xl hover:border-primary hover:text-primary transition-all flex items-center justify-center gap-2 text-xs text-center"
-                >
-                  <Mail size={13} />
-                  Draft in Mail App
-                </a>
+
+                {hero.email && (
+                  <a
+                    href={`mailto:${hero.email}?subject=${encodeURIComponent(subject || "Portfolio Inquiry")}&body=${encodeURIComponent(`Hi ${hero.name},\n\n${message}\n\nFrom: ${name || ""} (${email || ""})`)}`}
+                    className="inline-flex items-center justify-center gap-2 h-11 px-5 rounded-full border border-border bg-surface text-foreground text-sm font-medium hover:border-primary/45 hover:text-primary transition-colors"
+                  >
+                    <Mail size={14} aria-hidden="true" />
+                    Email App
+                  </a>
+                )}
               </div>
             </form>
           </div>
-        </motion.div>
-      </motion.div>
-    </div>
+        </div>
+      </div>
+    </Container>
   );
 };
 

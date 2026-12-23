@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useRef } from "react";
+import React, { useState, useEffect, useRef, useCallback } from "react";
 import { useNavigate, useLocation } from "react-router-dom";
 import {
   ArrowLeft, Save, Plus, Trash2, ShieldAlert, KeyRound,
@@ -87,6 +87,38 @@ const getCroppedImg = async (
   return canvas.toDataURL("image/jpeg", 0.8);
 };
 
+type AdminTab =
+  | "hero"
+  | "about"
+  | "skills"
+  | "projects"
+  | "certifications"
+  | "experience"
+  | "education"
+  | "achievements"
+  | "resume"
+  | "messages"
+  | "visibility"
+  | "security";
+
+const VALID_ADMIN_TABS: AdminTab[] = [
+  "hero",
+  "about",
+  "skills",
+  "projects",
+  "certifications",
+  "experience",
+  "education",
+  "achievements",
+  "resume",
+  "messages",
+  "visibility",
+  "security",
+];
+
+const isValidAdminTab = (value: string | null): value is AdminTab =>
+  value !== null && VALID_ADMIN_TABS.includes(value as AdminTab);
+
 const Admin = () => {
   const navigate = useNavigate();
   const location = useLocation();
@@ -98,11 +130,11 @@ const Admin = () => {
   const storeData = usePortfolioStore((state) => state.data);
   const storeDbError = usePortfolioStore((state) => state.dbError);
   const [portfolioData, setPortfolioData] = useState<PortfolioData>(storeData);
-  const [activeTab, setActiveTab] = useState<"hero" | "about" | "skills" | "projects" | "certifications" | "experience" | "education" | "achievements" | "resume" | "messages" | "visibility" | "security">(() => {
+  const [activeTab, setActiveTab] = useState<AdminTab>(() => {
     if (typeof window !== "undefined") {
       const queryParams = new URLSearchParams(window.location.hash.split("?")[1] || window.location.search);
       const tab = queryParams.get("tab");
-      if (tab) return tab as any;
+      if (isValidAdminTab(tab)) return tab;
     }
     return "hero";
   });
@@ -110,8 +142,8 @@ const Admin = () => {
   useEffect(() => {
     const queryParams = new URLSearchParams(location.search || window.location.hash.split("?")[1]);
     const tab = queryParams.get("tab");
-    if (tab) {
-      setActiveTab(tab as any);
+    if (isValidAdminTab(tab)) {
+      setActiveTab(tab);
     }
   }, [location.search]);
 
@@ -255,7 +287,7 @@ const Admin = () => {
   const [messages, setMessages] = useState<ContactMessage[]>([]);
   const [isFetchingMessages, setIsFetchingMessages] = useState(false);
 
-  const loadMessages = async () => {
+  const loadMessages = useCallback(async () => {
     if (!isAuthenticated || !isApiConfigured()) return;
     setIsFetchingMessages(true);
     try {
@@ -271,7 +303,7 @@ const Admin = () => {
     } finally {
       setIsFetchingMessages(false);
     }
-  };
+  }, [isAuthenticated]);
 
   useEffect(() => {
     let active = true;
@@ -309,7 +341,7 @@ const Admin = () => {
     return () => {
       clearInterval(interval);
     };
-  }, [isAuthenticated]);
+  }, [isAuthenticated, loadMessages]);
 
   const handleDeleteMessage = async (id: number) => {
     if (!confirm("Are you sure you want to delete this message?")) return;
@@ -2127,7 +2159,7 @@ const Admin = () => {
                       <label className="text-muted-foreground font-semibold">Proficiency Level</label>
                       <select
                         value={skillForm.level}
-                        onChange={(e) => setSkillForm({ ...skillForm, level: e.target.value as any })}
+                        onChange={(e) => setSkillForm({ ...skillForm, level: e.target.value as SkillItem["level"] })}
                         className="w-full px-3 py-1.5 rounded-lg border border-border bg-card text-foreground focus:outline-none focus:ring-1 focus:ring-primary"
                       >
                         <option value="Beginner">Beginner</option>
@@ -2451,18 +2483,18 @@ const Admin = () => {
 
                   {/* Form Sub-Tabs Navigation */}
                   <div className="flex flex-wrap gap-1 border-b border-border pb-2">
-                    {[
+                    {([
                       { id: "basic", label: "Basic Info" },
                       { id: "timeline", label: "Timeline & Role" },
                       { id: "context", label: "Problem & Goal" },
                       { id: "architecture", label: "Architecture" },
                       { id: "details", label: "Auth & Security" },
                       { id: "challenges", label: "Challenges & Lessons" }
-                    ].map(subTab => (
+                    ] as const).map(subTab => (
                       <button
                         key={subTab.id}
                         type="button"
-                        onClick={() => setProjectFormTab(subTab.id as any)}
+                        onClick={() => setProjectFormTab(subTab.id)}
                         className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-all ${
                           projectFormTab === subTab.id
                             ? "bg-primary text-primary-foreground shadow-sm"
@@ -2635,7 +2667,7 @@ const Admin = () => {
                           <label className="text-[10px] uppercase text-muted-foreground font-semibold">Status</label>
                           <select
                             value={newProject.status || "Completed"}
-                            onChange={(e) => setNewProject({ ...newProject, status: e.target.value as any })}
+                            onChange={(e) => setNewProject({ ...newProject, status: e.target.value as NonNullable<ProjectData["status"]> })}
                             className="w-full px-3 py-1.5 text-sm rounded-lg border border-border bg-card text-foreground focus:outline-none focus:ring-1 focus:ring-primary"
                           >
                             <option value="Completed">Completed</option>
