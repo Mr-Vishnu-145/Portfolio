@@ -4,7 +4,7 @@ import {
   ArrowLeft, Save, Plus, Trash2, ShieldAlert, KeyRound,
   User, BookOpen, Cpu, Briefcase, Award, Sparkles,
   GraduationCap, Trophy, FileText, Github, Sun, Moon, MessageSquare, Sliders, Edit3, Download, Copy,
-  Database, DatabaseZap, CheckCircle2, X, Upload
+  Database, DatabaseZap, CheckCircle2, X, Upload, Mail
 } from "lucide-react";
 import { toast } from "sonner";
 import ReactCrop, { Crop, PixelCrop } from "react-image-crop";
@@ -19,16 +19,11 @@ import { usePortfolioStore } from "@/store/usePortfolioStore";
 import { useGitHubRepos } from "@/hooks/useGitHubRepos";
 import {
   fetchContactMessages, deleteContactMessage, ContactMessage,
-  getIsTursoActive, getTursoCredentials, testTursoConnection, savePortfolioToDb
+  getIsTursoActive, checkBackendHealth
 } from "@/lib/turso";
+import { apiClient, ApiError, isApiConfigured } from "@/lib/api";
+import { adminLoginSchema, adminPasswordChangeSchema } from "@/lib/validation";
 import { pushPortfolioToGitHub } from "@/lib/githubSync";
-
-const hashPassword = async (password: string): Promise<string> => {
-  const msgBuffer = new TextEncoder().encode(password);
-  const hashBuffer = await crypto.subtle.digest("SHA-256", msgBuffer);
-  const hashArray = Array.from(new Uint8Array(hashBuffer));
-  return hashArray.map(b => b.toString(16).padStart(2, "0")).join("");
-};
 
 interface GitHubRepo {
   name: string;
@@ -96,12 +91,9 @@ const Admin = () => {
   const navigate = useNavigate();
   const location = useLocation();
   const [passcode, setPasscode] = useState("");
-  const [isAuthenticated, setIsAuthenticated] = useState(() => {
-    if (typeof window !== "undefined") {
-      return sessionStorage.getItem("admin_auth") === "true";
-    }
-    return false;
-  });
+  const [isAuthenticated, setIsAuthenticated] = useState(false);
+  const [isCheckingSession, setIsCheckingSession] = useState(true);
+  const [isLoggingIn, setIsLoggingIn] = useState(false);
 
   const storeData = usePortfolioStore((state) => state.data);
   const storeDbError = usePortfolioStore((state) => state.dbError);
@@ -264,38 +256,60 @@ const Admin = () => {
   const [isFetchingMessages, setIsFetchingMessages] = useState(false);
 
   const loadMessages = async () => {
+    if (!isAuthenticated || !isApiConfigured()) return;
     setIsFetchingMessages(true);
     try {
       const list = await fetchContactMessages();
       setMessages(list);
     } catch (err) {
-      console.error(err);
+      if (err instanceof ApiError && err.status === 401) {
+        setIsAuthenticated(false);
+        toast.error("Your admin session has expired. Please sign in again.");
+      } else {
+        console.error(err);
+      }
     } finally {
       setIsFetchingMessages(false);
     }
   };
 
   useEffect(() => {
-    loadMessages();
-
-    // Setup polling for messages if Turso is active
-    const interval = getIsTursoActive()
-      ? setInterval(() => {
-          loadMessages();
-        }, 10000)
-      : undefined;
-
-    // Setup local storage listener fallback for messages
-    const handleMessagesUpdate = () => {
-      loadMessages();
+    let active = true;
+    const verifySession = async () => {
+      if (!isApiConfigured()) {
+        if (active) {
+          setIsAuthenticated(false);
+          setIsCheckingSession(false);
+        }
+        return;
+      }
+      try {
+        const session = await apiClient.getSession();
+        if (active) setIsAuthenticated(Boolean(session.authenticated));
+      } catch {
+        if (active) setIsAuthenticated(false);
+      } finally {
+        if (active) setIsCheckingSession(false);
+      }
     };
-    window.addEventListener("contactMessagesUpdate", handleMessagesUpdate);
-
+    verifySession();
     return () => {
-      if (interval) clearInterval(interval);
-      window.removeEventListener("contactMessagesUpdate", handleMessagesUpdate);
+      active = false;
     };
   }, []);
+
+  useEffect(() => {
+    if (!isAuthenticated || !isApiConfigured()) return;
+    loadMessages();
+
+    const interval = setInterval(() => {
+      loadMessages();
+    }, 30000);
+
+    return () => {
+      clearInterval(interval);
+    };
+  }, [isAuthenticated]);
 
   const handleDeleteMessage = async (id: number) => {
     if (!confirm("Are you sure you want to delete this message?")) return;
@@ -354,106 +368,106 @@ const Admin = () => {
   const [newPass, setNewPass] = useState("");
   const [confirmPass, setConfirmPass] = useState("");
 
-  // Authentication Handler
+  // Authentication Handler (server-side verification via HttpOnly session cookie)
   const handleLogin = async (e: React.FormEvent) => {
     e.preventDefault();
+    const parsed = adminLoginSchema.safeParse({ password: passcode });
+    if (!parsed.success) {
+      toast.error(parsed.error.issues[0]?.message || "Please enter your password.");
+      return;
+    }
+
+    setIsLoggingIn(true);
     try {
-      const DEFAULT_HASH = "14cf0ff94aa0774dfb8197dd86dfc8dfc6c08c49fe3216e18390ae0be49825d9";
-      const storedHash = localStorage.getItem("admin_passcode_hash") || DEFAULT_HASH;
-      const inputHash = await hashPassword(passcode);
-      
-      if (inputHash === storedHash) {
-        sessionStorage.setItem("admin_auth", "true");
+      const result = await apiClient.login(parsed.data.password);
+      if (result.authenticated) {
         setIsAuthenticated(true);
+        setPasscode("");
         toast.success("Authenticated successfully!");
-      } else {
-        toast.error("Incorrect passcode! Please try again.");
       }
     } catch (error) {
-      console.error(error);
-      toast.error("Authentication failed.");
+      toast.error(
+        error instanceof ApiError ? error.message : "Authentication failed."
+      );
+    } finally {
+      setIsLoggingIn(false);
     }
   };
 
   const handlePasswordChange = async (e: React.FormEvent) => {
     e.preventDefault();
+    const parsed = adminPasswordChangeSchema.safeParse({
+      currentPassword: currentPass,
+      newPassword: newPass,
+      confirmPassword: confirmPass,
+    });
+    if (!parsed.success) {
+      toast.error(parsed.error.issues[0]?.message || "Invalid password input.");
+      return;
+    }
+
     try {
-      const DEFAULT_HASH = "14cf0ff94aa0774dfb8197dd86dfc8dfc6c08c49fe3216e18390ae0be49825d9";
-      const storedHash = localStorage.getItem("admin_passcode_hash") || DEFAULT_HASH;
-      
-      const currentHash = await hashPassword(currentPass);
-      if (currentHash !== storedHash) {
-        toast.error("Current passcode is incorrect!");
-        return;
-      }
-
-      if (newPass.length < 6) {
-        toast.error("New passcode must be at least 6 characters long.");
-        return;
-      }
-
-      if (newPass !== confirmPass) {
-        toast.error("New passcodes do not match!");
-        return;
-      }
-
-      const hashed = await hashPassword(newPass);
-      localStorage.setItem("admin_passcode_hash", hashed);
-      toast.success("Passcode changed successfully!");
-      
+      const result = await apiClient.changePassword(
+        parsed.data.currentPassword,
+        parsed.data.newPassword
+      );
+      toast.success(result.message || "Passcode changed successfully!");
       setCurrentPass("");
       setNewPass("");
       setConfirmPass("");
     } catch (error) {
-      console.error(error);
-      toast.error("Failed to update passcode.");
+      if (error instanceof ApiError && error.status === 401 && error.message.toLowerCase().includes("session")) {
+        setIsAuthenticated(false);
+      }
+      toast.error(
+        error instanceof ApiError ? error.message : "Failed to update passcode."
+      );
     }
   };
 
-  const handleLogout = () => {
-    sessionStorage.removeItem("admin_auth");
-    setIsAuthenticated(false);
-    toast.info("Logged out.");
+  const handleLogout = async () => {
+    try {
+      if (isApiConfigured()) {
+        await apiClient.logout();
+      }
+    } catch {
+      // Clear local auth view even if network request fails
+    } finally {
+      setIsAuthenticated(false);
+      setMessages([]);
+      toast.info("Logged out.");
+    }
   };
 
   const [isSavingGit, setIsSavingGit] = useState(false);
   const [isDbModalOpen, setIsDbModalOpen] = useState(false);
-  const [dbInputUrl, setDbInputUrl] = useState(() => getTursoCredentials().url);
-  const [dbInputToken, setDbInputToken] = useState(() => getTursoCredentials().token);
-  const [ghInputToken, setGhInputToken] = useState(() => typeof window !== "undefined" ? (localStorage.getItem("github_access_token") || "") : "");
   const [isTestingDb, setIsTestingDb] = useState(false);
+  const [backendStatus, setBackendStatus] = useState<{
+    connected: boolean;
+    dbConfigured: boolean;
+    githubConfigured: boolean;
+    authConfigured: boolean;
+    message: string;
+  } | null>(null);
 
-  const openDbModal = () => {
-    const creds = getTursoCredentials();
-    setDbInputUrl(creds.url);
-    setDbInputToken(creds.token);
-    setGhInputToken(localStorage.getItem("github_access_token") || "");
+  const openDbModal = async () => {
     setIsDbModalOpen(true);
-  };
-
-  const handleTestAndSaveDb = async () => {
     setIsTestingDb(true);
-    if (ghInputToken.trim()) {
-      localStorage.setItem("github_access_token", ghInputToken.trim());
-    }
-    const result = await testTursoConnection(dbInputUrl, dbInputToken);
-    if (result.success) {
-      localStorage.setItem("turso_db_url", dbInputUrl.trim());
-      localStorage.setItem("turso_auth_token", dbInputToken.trim());
-      toast.success("Settings saved & Turso Database connected!");
-      setIsDbModalOpen(false);
-    } else {
-      toast.error(result.message);
-    }
+    const status = await checkBackendHealth();
+    setBackendStatus(status);
     setIsTestingDb(false);
   };
 
-  const handleDisconnectDb = () => {
-    localStorage.removeItem("turso_db_url");
-    localStorage.removeItem("turso_auth_token");
-    setDbInputToken("");
-    toast.info("Database disconnected. Running in pure Git mode.");
-    setIsDbModalOpen(false);
+  const handleRefreshBackendStatus = async () => {
+    setIsTestingDb(true);
+    const status = await checkBackendHealth();
+    setBackendStatus(status);
+    if (status.connected) {
+      toast.success(status.message);
+    } else {
+      toast.error(status.message);
+    }
+    setIsTestingDb(false);
   };
 
   const handlePhotoFileUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -496,54 +510,36 @@ const Admin = () => {
     reader.readAsDataURL(file);
   };
 
-  // General Save & Auto Git Push Handler
+  // General Save & Server-Side GitHub Sync Handler
   const handleSave = async () => {
     setIsSavingGit(true);
-    await usePortfolioStore.getState().updateData(portfolioData);
-
-    let tursoSaved = false;
-    // Save to Turso Cloud DB if connected
-    if (getIsTursoActive()) {
-      tursoSaved = await savePortfolioToDb(portfolioData).catch(() => false);
-    }
-
-    const isLocalDev = typeof window !== "undefined" && 
-      (window.location.hostname === "localhost" || window.location.hostname === "127.0.0.1");
-
-    if (isLocalDev) {
-      const code = generatePortfolioCodeFile(portfolioData);
-      try {
-        const res = await fetch("/__git-save", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ code }),
-        });
-
-        if (res.ok) {
-          const json = await res.json();
-          toast.success(json.message || "Saved, committed & pushed to GitHub!");
-          setIsSavingGit(false);
-          return;
-        }
-      } catch (e) {
-        // Local dev endpoint fallback
+    try {
+      const saved = await usePortfolioStore.getState().updateData(portfolioData);
+      if (!saved) {
+        toast.error(
+          usePortfolioStore.getState().dbError ||
+            "Failed to save portfolio changes to backend."
+        );
+        return;
       }
-    }
 
-    const ghToken = typeof window !== "undefined" ? (localStorage.getItem("github_access_token") || import.meta.env.VITE_GITHUB_TOKEN) : "";
-    if (ghToken) {
-      const ghResult = await pushPortfolioToGitHub(portfolioData, ghToken);
+      const ghResult = await pushPortfolioToGitHub(portfolioData);
       if (ghResult.success) {
         toast.success(ghResult.message);
       } else {
-        toast.warning(ghResult.message);
+        toast.success("Changes saved securely to the database!");
+        toast.info(ghResult.message);
       }
-    } else if (tursoSaved) {
-      toast.success("Changes saved live to Turso Cloud Database!");
-    } else {
-      toast.success("Portfolio changes updated live!");
+    } catch (error) {
+      if (error instanceof ApiError && error.status === 401) {
+        setIsAuthenticated(false);
+        toast.error("Your admin session has expired. Please sign in again.");
+      } else {
+        toast.error("Failed to save changes.");
+      }
+    } finally {
+      setIsSavingGit(false);
     }
-    setIsSavingGit(false);
   };
 
   const handleExportCode = () => {
@@ -1469,6 +1465,15 @@ const Admin = () => {
   };
 
   // LOGIN SCREEN
+  // LOCK SCREEN / SESSION CHECK
+  if (isCheckingSession) {
+    return (
+      <div className="min-h-screen bg-background flex items-center justify-center p-4">
+        <p className="text-sm text-muted-foreground">Verifying admin session...</p>
+      </div>
+    );
+  }
+
   if (!isAuthenticated) {
     return (
       <div className="min-h-screen flex items-center justify-center bg-background px-4">
@@ -1500,12 +1505,19 @@ const Admin = () => {
               />
             </div>
 
+            {!isApiConfigured() && (
+              <div className="p-3 rounded-lg bg-amber-500/10 border border-amber-500/20 text-amber-500 text-xs leading-relaxed">
+                Backend API is not configured. Set <code>VITE_API_BASE_URL</code> to connect to the Express authentication server.
+              </div>
+            )}
+
             <button
               type="submit"
-              className="w-full py-3 px-4 rounded-lg bg-primary text-primary-foreground font-semibold hover:opacity-90 transition-opacity flex items-center justify-center gap-2"
+              disabled={isLoggingIn || !isApiConfigured()}
+              className="w-full py-3 px-4 rounded-lg bg-primary text-primary-foreground font-semibold hover:opacity-90 transition-opacity flex items-center justify-center gap-2 disabled:opacity-50"
             >
               <Sparkles size={18} />
-              Unlock Panels
+              {isLoggingIn ? "Signing In..." : "Unlock Panels"}
             </button>
           </form>
 
@@ -3924,7 +3936,7 @@ const Admin = () => {
                     type="password"
                     value={newPass}
                     onChange={(e) => setNewPass(e.target.value)}
-                    placeholder="Enter new passcode (min. 6 characters)"
+                    placeholder="Enter new passcode (min. 10 characters)"
                     className="w-full px-3 py-2 rounded-lg border border-border bg-background text-foreground focus:outline-none focus:ring-1 focus:ring-primary"
                     required
                   />
@@ -3949,25 +3961,13 @@ const Admin = () => {
                   Update Passcode
                 </button>
 
-                <div className="space-y-4 p-4 rounded-xl bg-background border border-border mt-8">
+                <div className="space-y-2 p-4 rounded-xl bg-background border border-border mt-8">
                   <h3 className="font-semibold text-foreground font-serif text-sm flex items-center gap-2">
-                    <Github size={16} className="text-primary" /> GitHub Remote Auto-Push Token (Optional)
+                    <Github size={16} className="text-primary" /> Server-Side GitHub Synchronization
                   </h3>
-                  <p className="text-xs text-muted-foreground">
-                    When running locally, saves automatically commit and push to Git via CLI. If hosted on Vercel/Netlify, paste a GitHub Personal Access Token (<code>repo</code> scope) to enable remote automatic commits.
+                  <p className="text-xs text-muted-foreground leading-relaxed">
+                    For security, GitHub Personal Access Tokens are no longer stored in browser memory or <code>localStorage</code>. Configure <code>GITHUB_TOKEN</code>, <code>GITHUB_OWNER</code>, <code>GITHUB_REPO</code>, and <code>GITHUB_ALLOWED_PATH</code> exclusively in your backend server environment (<code>server/.env</code>).
                   </p>
-                  <div className="space-y-2">
-                    <input
-                      type="password"
-                      defaultValue={localStorage.getItem("github_access_token") || ""}
-                      onChange={(e) => {
-                        localStorage.setItem("github_access_token", e.target.value.trim());
-                        toast.success("GitHub Token saved locally!");
-                      }}
-                      placeholder="ghp_xxxxxxxxxxxxxxxxxxxx"
-                      className="w-full px-3 py-2 text-xs font-mono rounded-lg border border-border bg-card text-foreground"
-                    />
-                  </div>
                 </div>
               </form>
             )}
@@ -4183,14 +4183,14 @@ const Admin = () => {
         </div>
       )}
 
-      {/* Database Settings Modal */}
+      {/* Backend & Database Status Modal (Zero client-side secrets) */}
       {isDbModalOpen && (
         <div className="fixed inset-0 z-[100] flex items-center justify-center p-4 bg-background/80 backdrop-blur-sm animate-fade-in">
           <div className="w-full max-w-lg rounded-2xl border border-border bg-card p-6 shadow-2xl relative overflow-hidden animate-scale-in space-y-5">
             <div className="flex justify-between items-center pb-3 border-b border-border">
               <div className="flex items-center gap-2">
                 <Database className="text-primary" size={20} />
-                <h3 className="text-lg font-bold text-foreground font-serif">Turso Database Settings</h3>
+                <h3 className="text-lg font-bold text-foreground font-serif">Backend & Database Status</h3>
               </div>
               <button
                 onClick={() => setIsDbModalOpen(false)}
@@ -4200,85 +4200,56 @@ const Admin = () => {
               </button>
             </div>
 
-            {getIsTursoActive() ? (
+            {backendStatus?.connected && backendStatus.dbConfigured ? (
               <div className="p-3 rounded-xl bg-emerald-500/10 border border-emerald-500/20 text-emerald-500 text-xs flex items-center gap-2">
                 <CheckCircle2 size={16} className="shrink-0" />
-                <span><b>Database Active:</b> Your Turso database is connected and actively syncing with your Admin edits!</span>
+                <span><b>Connected:</b> {backendStatus.message}</span>
               </div>
             ) : (
               <p className="text-xs text-muted-foreground leading-relaxed">
-                Database connection is <b>100% optional</b>. Your site uses automatic Git Push to deploy changes to GitHub Pages by default. Connecting a Turso DB allows instant cloud syncing.
+                {backendStatus?.message || "Checking backend connectivity..."}
               </p>
             )}
 
-            <div className="space-y-4 text-xs">
-              <div className="space-y-1.5">
-                <label className="font-semibold text-foreground">Turso Database URL</label>
-                <input
-                  type="text"
-                  value={dbInputUrl}
-                  onChange={(e) => setDbInputUrl(e.target.value)}
-                  placeholder="libsql://database-name.turso.io"
-                  className="w-full px-3 py-2 rounded-lg border border-border bg-background text-foreground font-mono"
-                />
+            <div className="space-y-3 text-xs p-4 rounded-xl bg-background border border-border">
+              <div className="flex justify-between">
+                <span className="text-muted-foreground">API Endpoint Configured</span>
+                <span className="font-mono font-semibold">{isApiConfigured() ? "Yes" : "No"}</span>
               </div>
-
-              <div className="space-y-1.5">
-                <label className="font-semibold text-foreground">Turso Auth Token</label>
-                <input
-                  type="password"
-                  value={dbInputToken}
-                  onChange={(e) => setDbInputToken(e.target.value)}
-                  placeholder="Paste your Turso Auth Token here..."
-                  className="w-full px-3 py-2 rounded-lg border border-border bg-background text-foreground font-mono"
-                />
+              <div className="flex justify-between">
+                <span className="text-muted-foreground">Database Connected</span>
+                <span className="font-mono font-semibold">{backendStatus?.dbConfigured ? "Yes" : "No"}</span>
               </div>
-
-              <div className="space-y-1.5 pt-2 border-t border-border">
-                <label className="font-semibold text-foreground flex items-center gap-1">
-                  <Github size={14} /> GitHub Personal Access Token (For Direct Web Push)
-                </label>
-                <input
-                  type="password"
-                  value={ghInputToken}
-                  onChange={(e) => setGhInputToken(e.target.value)}
-                  placeholder="ghp_... (Paste token to enable Git push from live web)"
-                  className="w-full px-3 py-2 rounded-lg border border-border bg-background text-foreground font-mono"
-                />
-                <p className="text-[11px] text-muted-foreground leading-normal">
-                  Paste your GitHub token (`ghp_...`) to allow clicking <b>Save & Push to Git</b> directly from any browser or live web site to commit & trigger GitHub deployment!
-                </p>
+              <div className="flex justify-between">
+                <span className="text-muted-foreground">GitHub Sync Configured</span>
+                <span className="font-mono font-semibold">{backendStatus?.githubConfigured ? "Yes" : "No"}</span>
+              </div>
+              <div className="flex justify-between">
+                <span className="text-muted-foreground">Admin Auth Configured</span>
+                <span className="font-mono font-semibold">{backendStatus?.authConfigured ? "Yes" : "No"}</span>
               </div>
             </div>
 
-            <div className="flex flex-wrap items-center justify-between gap-3 pt-3 border-t border-border">
-              {getIsTursoActive() ? (
-                <button
-                  type="button"
-                  onClick={handleDisconnectDb}
-                  className="px-4 py-2 text-xs font-semibold rounded-lg border border-destructive/30 text-destructive hover:bg-destructive/10 transition-all"
-                >
-                  Disconnect Database
-                </button>
-              ) : <div />}
+            <p className="text-[11px] text-muted-foreground leading-relaxed">
+              Database tokens, admin password hashes, and GitHub PATs are stored strictly in backend environment variables (<code>server/.env</code>) and are never exposed to the browser.
+            </p>
 
-              <div className="flex items-center gap-2">
-                <button
-                  type="button"
-                  onClick={() => setIsDbModalOpen(false)}
-                  className="px-4 py-2 text-xs font-semibold rounded-lg border border-border text-muted-foreground hover:bg-accent transition-all"
-                >
-                  Cancel
-                </button>
-                <button
-                  type="button"
-                  disabled={isTestingDb}
-                  onClick={handleTestAndSaveDb}
-                  className="px-5 py-2 text-xs font-semibold rounded-lg bg-primary text-primary-foreground hover:opacity-90 transition-all disabled:opacity-50 flex items-center gap-1.5"
-                >
-                  {isTestingDb ? "Testing Connection..." : "Test & Connect Database"}
-                </button>
-              </div>
+            <div className="flex items-center justify-end gap-2 pt-3 border-t border-border">
+              <button
+                type="button"
+                onClick={() => setIsDbModalOpen(false)}
+                className="px-4 py-2 text-xs font-semibold rounded-lg border border-border text-muted-foreground hover:bg-accent transition-all"
+              >
+                Close
+              </button>
+              <button
+                type="button"
+                disabled={isTestingDb}
+                onClick={handleRefreshBackendStatus}
+                className="px-5 py-2 text-xs font-semibold rounded-lg bg-primary text-primary-foreground hover:opacity-90 transition-all disabled:opacity-50"
+              >
+                {isTestingDb ? "Checking..." : "Check Status"}
+              </button>
             </div>
           </div>
         </div>

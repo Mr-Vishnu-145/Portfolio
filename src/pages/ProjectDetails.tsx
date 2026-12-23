@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from "react";
 import { useParams, Link, useNavigate } from "react-router-dom";
 import { getPortfolioData, ProjectData } from "@/lib/portfolioData";
+import { sanitizeHref } from "@/lib/validation";
 import { 
   ArrowLeft, Github, ExternalLink, Calendar, Users, 
   Tag, Shield, Server, Cpu, Database, Award, ArrowRight,
@@ -122,7 +123,7 @@ const ProjectDetails = () => {
           {/* External Call to Actions */}
           <div className="flex flex-wrap gap-4 pt-6">
             <a 
-              href={project.link} 
+              href={sanitizeHref(project.link)} 
               target="_blank" 
               rel="noopener noreferrer" 
               className="inline-flex items-center gap-1.5 py-2.5 px-5 rounded-xl bg-primary text-primary-foreground font-semibold text-xs hover:opacity-95 shadow-lg shadow-primary/10"
@@ -131,7 +132,7 @@ const ProjectDetails = () => {
               GitHub Codebase
             </a>
             <a 
-              href={project.link} 
+              href={sanitizeHref(project.link)} 
               target="_blank" 
               rel="noopener noreferrer" 
               className="inline-flex items-center gap-1.5 py-2.5 px-5 rounded-xl border border-border text-foreground hover:border-primary hover:text-primary font-semibold text-xs transition-all"

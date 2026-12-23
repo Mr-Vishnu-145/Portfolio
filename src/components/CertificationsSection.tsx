@@ -3,6 +3,7 @@ import { Award, ExternalLink, Download } from "lucide-react";
 import { useScrollAnimation } from "@/hooks/useScrollAnimation";
 import { CertificationData } from "@/lib/portfolioData";
 import { usePortfolioStore } from "@/store/usePortfolioStore";
+import { sanitizeMediaUrl } from "@/lib/validation";
 
 const CertificationsSection = () => {
   const { ref, isVisible } = useScrollAnimation();
@@ -66,16 +67,17 @@ const CertificationsSection = () => {
                 )}
               </div>
 
-              {cert.verifyUrl && (
+              {sanitizeMediaUrl(cert.verifyUrl, true) && (
                 <div className="mt-4 pt-3 border-t border-border/50 flex justify-end">
                   <a
-                    href={cert.verifyUrl}
+                    href={sanitizeMediaUrl(cert.verifyUrl, true)}
                     target={cert.verifyUrl.startsWith("data:") ? "_self" : "_blank"}
                     rel="noopener noreferrer"
                     onClick={(e) => {
-                      if (cert.verifyUrl && cert.verifyUrl.startsWith("data:")) {
+                      const safeUrl = sanitizeMediaUrl(cert.verifyUrl, true);
+                      if (safeUrl && safeUrl.startsWith("data:")) {
                         e.preventDefault();
-                        setActivePreview({ name: cert.name, url: cert.verifyUrl });
+                        setActivePreview({ name: cert.name, url: safeUrl });
                       }
                     }}
                     className="inline-flex items-center gap-1 text-[10px] font-bold uppercase tracking-wider text-primary hover:text-primary/80 transition-colors"

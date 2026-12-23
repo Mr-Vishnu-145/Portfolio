@@ -3,6 +3,7 @@ import { CertificationData } from "@/lib/portfolioData";
 import { Search, ExternalLink, Calendar, Award, Grid, List, Download } from "lucide-react";
 import { motion } from "framer-motion";
 import { usePortfolioStore } from "@/store/usePortfolioStore";
+import { sanitizeMediaUrl } from "@/lib/validation";
 
 const Certifications = () => {
   const certs = usePortfolioStore((state) => state.data.certifications);
@@ -167,15 +168,16 @@ const Certifications = () => {
               </div>
 
               <div className="flex gap-2 mt-6 pt-4 border-t border-border/50">
-                {cert.verifyUrl ? (
+                {sanitizeMediaUrl(cert.verifyUrl, true) ? (
                   <a
-                    href={cert.verifyUrl}
-                    target={cert.verifyUrl.startsWith("data:") ? "_self" : "_blank"}
+                    href={sanitizeMediaUrl(cert.verifyUrl, true)}
+                    target={cert.verifyUrl?.startsWith("data:") ? "_self" : "_blank"}
                     rel="noopener noreferrer"
                     onClick={(e) => {
-                      if (cert.verifyUrl && cert.verifyUrl.startsWith("data:")) {
+                      const safeUrl = sanitizeMediaUrl(cert.verifyUrl, true);
+                      if (safeUrl && safeUrl.startsWith("data:")) {
                         e.preventDefault();
-                        setActivePreview({ name: cert.name, url: cert.verifyUrl });
+                        setActivePreview({ name: cert.name, url: safeUrl });
                       }
                     }}
                     className="flex-1 py-1.5 px-3 rounded-lg bg-accent text-accent-foreground text-center text-xs font-semibold hover:opacity-90 transition-all flex items-center justify-center gap-1"
@@ -189,9 +191,9 @@ const Certifications = () => {
                   </span>
                 )}
                 
-                {(cert.verifyUrl?.startsWith("data:") || (cert.downloadUrl && cert.downloadUrl !== "#")) && (
+                {(sanitizeMediaUrl(cert.verifyUrl, true)?.startsWith("data:") || (sanitizeMediaUrl(cert.downloadUrl, true) && cert.downloadUrl !== "#")) && (
                   <a
-                    href={cert.verifyUrl?.startsWith("data:") ? cert.verifyUrl : cert.downloadUrl}
+                    href={sanitizeMediaUrl(cert.verifyUrl, true)?.startsWith("data:") ? sanitizeMediaUrl(cert.verifyUrl, true) : sanitizeMediaUrl(cert.downloadUrl, true)}
                     download={cert.verifyUrl?.startsWith("data:") ? `${cert.name.replace(/\s+/g, "_")}_Certificate.${cert.verifyUrl.startsWith("data:application/pdf") ? "pdf" : "jpg"}` : undefined}
                     className="py-1.5 px-2.5 rounded-lg border border-border text-muted-foreground hover:text-primary hover:border-primary transition-all flex items-center justify-center"
                     title="Download File"
@@ -248,20 +250,27 @@ const Certifications = () => {
               )}
 
               <div className="flex gap-2 pt-3 border-t border-border/50">
-                <a
-                  href={cert.verifyUrl || "#"}
-                  target={cert.verifyUrl && cert.verifyUrl.startsWith("data:") ? "_self" : "_blank"}
-                  rel="noopener noreferrer"
-                  onClick={(e) => {
-                    if (cert.verifyUrl && cert.verifyUrl.startsWith("data:")) {
-                      e.preventDefault();
-                      setActivePreview({ name: cert.name, url: cert.verifyUrl });
-                    }
-                  }}
-                  className="py-1 px-3 rounded bg-primary text-primary-foreground text-xs font-semibold hover:opacity-90 flex items-center gap-1"
-                >
-                  <ExternalLink size={11} /> Verify
-                </a>
+                {sanitizeMediaUrl(cert.verifyUrl, true) ? (
+                  <a
+                    href={sanitizeMediaUrl(cert.verifyUrl, true)}
+                    target={cert.verifyUrl?.startsWith("data:") ? "_self" : "_blank"}
+                    rel="noopener noreferrer"
+                    onClick={(e) => {
+                      const safeUrl = sanitizeMediaUrl(cert.verifyUrl, true);
+                      if (safeUrl && safeUrl.startsWith("data:")) {
+                        e.preventDefault();
+                        setActivePreview({ name: cert.name, url: safeUrl });
+                      }
+                    }}
+                    className="py-1 px-3 rounded bg-primary text-primary-foreground text-xs font-semibold hover:opacity-90 flex items-center gap-1"
+                  >
+                    <ExternalLink size={11} /> Verify
+                  </a>
+                ) : (
+                  <span className="py-1 px-3 rounded bg-background text-muted-foreground/50 text-xs font-semibold border border-border/50">
+                    No Verification URL
+                  </span>
+                )}
               </div>
             </div>
           ))}

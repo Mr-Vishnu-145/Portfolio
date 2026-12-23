@@ -6,6 +6,8 @@ import {
 import { toast } from "sonner";
 import { usePortfolioStore } from "@/store/usePortfolioStore";
 import { ProjectData } from "@/lib/portfolioData";
+import { apiClient, ApiError, isApiConfigured } from "@/lib/api";
+import { adminLoginSchema } from "@/lib/validation";
 
 const EditProject = () => {
   const { id } = useParams<{ id: string }>();
@@ -13,12 +15,10 @@ const EditProject = () => {
   const storeData = usePortfolioStore((state) => state.data);
   const updateDataInStore = usePortfolioStore((state) => state.updateData);
 
-  const [isAuthenticated, setIsAuthenticated] = useState(() => {
-    if (typeof window !== "undefined") {
-      return sessionStorage.getItem("admin_auth") === "true";
-    }
-    return false;
-  });
+  const [isAuthenticated, setIsAuthenticated] = useState(false);
+  const [isCheckingAuth, setIsCheckingAuth] = useState(true);
+  const [isLoggingIn, setIsLoggingIn] = useState(false);
+  const [isSaving, setIsSaving] = useState(false);
 
   const [project, setProject] = useState<ProjectData | undefined>(undefined);
   const [projectFormTab, setProjectFormTab] = useState<"basic" | "timeline" | "context" | "architecture" | "details" | "challenges">("basic");
@@ -37,30 +37,51 @@ const EditProject = () => {
   // Passcode login state if accessed directly without auth
   const [passcode, setPasscode] = useState("");
 
-  const hashPassword = async (password: string): Promise<string> => {
-    const msgBuffer = new TextEncoder().encode(password);
-    const hashBuffer = await crypto.subtle.digest("SHA-256", msgBuffer);
-    const hashArray = Array.from(new Uint8Array(hashBuffer));
-    return hashArray.map(b => b.toString(16).padStart(2, "0")).join("");
-  };
+  useEffect(() => {
+    let active = true;
+    const checkSession = async () => {
+      if (!isApiConfigured()) {
+        if (active) {
+          setIsAuthenticated(false);
+          setIsCheckingAuth(false);
+        }
+        return;
+      }
+      try {
+        const session = await apiClient.getSession();
+        if (active) setIsAuthenticated(Boolean(session.authenticated));
+      } catch {
+        if (active) setIsAuthenticated(false);
+      } finally {
+        if (active) setIsCheckingAuth(false);
+      }
+    };
+    checkSession();
+    return () => {
+      active = false;
+    };
+  }, []);
 
   const handleLogin = async (e: React.FormEvent) => {
     e.preventDefault();
-    try {
-      const inputHash = await hashPassword(passcode);
-      const savedHash = localStorage.getItem("admin_passcode_hash");
-      const defaultHash = "8c6976e5b5410415bde908bd4dee15dfb167a9c873fc4bb8a81f6f2ab448a918"; // default: admin123
+    const parsed = adminLoginSchema.safeParse({ password: passcode });
+    if (!parsed.success) {
+      toast.error(parsed.error.issues[0]?.message || "Please enter your password.");
+      return;
+    }
 
-      if (inputHash === (savedHash || defaultHash)) {
-        sessionStorage.setItem("admin_auth", "true");
+    setIsLoggingIn(true);
+    try {
+      const result = await apiClient.login(parsed.data.password);
+      if (result.authenticated) {
         setIsAuthenticated(true);
+        setPasscode("");
         toast.success("Authenticated successfully!");
-      } else {
-        toast.error("Incorrect passcode.");
       }
     } catch (err) {
-      console.error(err);
-      toast.error("Authentication failed.");
+      toast.error(err instanceof ApiError ? err.message : "Authentication failed.");
+    } finally {
+      setIsLoggingIn(false);
     }
   };
 
@@ -78,7 +99,7 @@ const EditProject = () => {
     }
   }, [id, storeData, isAuthenticated]);
 
-  const handleSaveProject = () => {
+  const handleSaveProject = async () => {
     if (!project) return;
 
     // Parse textarea multi-lines
@@ -100,14 +121,28 @@ const EditProject = () => {
 
     const updatedProjects = storeData.projects.map(p => p.id === project.id ? updatedProject : p);
 
-    updateDataInStore({
+    setIsSaving(true);
+    const saved = await updateDataInStore({
       ...storeData,
       projects: updatedProjects
     });
+    setIsSaving(false);
 
-    toast.success("Project saved successfully!");
-    navigate("/admin?tab=projects");
+    if (saved) {
+      toast.success("Project saved successfully!");
+      navigate("/admin?tab=projects");
+    } else {
+      toast.error("Failed to save project. Verify your session and backend connection.");
+    }
   };
+
+  if (isCheckingAuth) {
+    return (
+      <div className="min-h-screen bg-background text-foreground flex items-center justify-center p-4">
+        <p className="text-sm text-muted-foreground">Verifying admin session...</p>
+      </div>
+    );
+  }
 
   // Lock Screen view
   if (!isAuthenticated) {
@@ -140,9 +175,10 @@ const EditProject = () => {
               </button>
               <button
                 type="submit"
-                className="flex-1 py-2 text-xs font-semibold rounded-lg bg-primary text-primary-foreground hover:opacity-90"
+                disabled={isLoggingIn || isSaving || !isApiConfigured()}
+                className="flex-1 py-2 text-xs font-semibold rounded-lg bg-primary text-primary-foreground hover:opacity-90 disabled:opacity-50"
               >
-                Unlock Editor
+                {isLoggingIn ? "Verifying..." : "Unlock Editor"}
               </button>
             </div>
           </form>

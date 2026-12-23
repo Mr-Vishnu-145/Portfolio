@@ -2,6 +2,7 @@ import { useState, useEffect } from "react";
 import { Trophy, Calendar, ExternalLink } from "lucide-react";
 import { useScrollAnimation } from "@/hooks/useScrollAnimation";
 import { getPortfolioData, AchievementItem } from "@/lib/portfolioData";
+import { sanitizeHref } from "@/lib/validation";
 import { Link } from "react-router-dom";
 
 const AchievementsSection = () => {
@@ -51,9 +52,9 @@ const AchievementsSection = () => {
                 <span className="flex items-center gap-1">
                   <Calendar size={12} /> {ach.date}
                 </span>
-                {ach.link && (
+                {sanitizeHref(ach.link) && (
                   <a
-                    href={ach.link}
+                    href={sanitizeHref(ach.link)}
                     target="_blank"
                     rel="noopener noreferrer"
                     className="flex items-center gap-0.5 text-primary hover:underline font-semibold"

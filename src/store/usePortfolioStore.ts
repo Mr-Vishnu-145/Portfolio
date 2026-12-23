@@ -1,6 +1,11 @@
 import { create } from "zustand";
-import { getPortfolioData, savePortfolioData, PortfolioData } from "@/lib/portfolioData";
+import {
+  getPortfolioData,
+  savePortfolioData,
+  type PortfolioData,
+} from "@/lib/portfolioData";
 import { fetchPortfolioFromDb, savePortfolioToDb } from "@/lib/turso";
+import { ApiError } from "@/lib/api";
 
 interface PortfolioState {
   data: PortfolioData;
@@ -16,7 +21,7 @@ export const usePortfolioStore = create<PortfolioState>((set, get) => ({
   data: getPortfolioData(),
   dbError: null,
   isWriting: false,
-  isDbLoaded: true, // 0ms initial render
+  isDbLoaded: true, // 0ms initial render from static defaults
 
   load: () => set({ data: getPortfolioData() }),
 
@@ -37,32 +42,35 @@ export const usePortfolioStore = create<PortfolioState>((set, get) => ({
         if (JSON.stringify(currentData) !== JSON.stringify(dbData)) {
           savePortfolioData(dbData);
           set({ data: dbData });
-          if (typeof window !== "undefined") {
-            window.dispatchEvent(new Event("portfolioDataUpdate"));
-          }
         }
       }
     } catch {
-      // Silently ignore transient network or timeout issues during background polling
+      // Silently ignore transient network or timeout issues during background fetch
     }
   },
 
   updateData: async (newData: PortfolioData): Promise<boolean> => {
     set({ isWriting: true });
-    savePortfolioData(newData);
-    set({ data: newData });
     try {
       const success = await savePortfolioToDb(newData);
       if (success) {
-        set({ dbError: null });
+        savePortfolioData(newData);
+        set({ data: newData, dbError: null });
         return true;
-      } else {
-        set({ dbError: "Failed to write updates to the database." });
-        return false;
       }
+      set({
+        dbError:
+          "Backend API is not configured. Configure VITE_API_BASE_URL to save changes persistently.",
+      });
+      return false;
     } catch (error) {
-      console.error("Zustand db update error:", error);
-      set({ dbError: (error as Error).message || "Database write error." });
+      const message =
+        error instanceof ApiError
+          ? error.message
+          : error instanceof Error
+            ? error.message
+            : "Database write error.";
+      set({ dbError: message });
       return false;
     } finally {
       set({ isWriting: false });

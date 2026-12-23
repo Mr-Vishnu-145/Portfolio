@@ -2,6 +2,7 @@ import { ExternalLink, ArrowRight } from "lucide-react";
 import { Link } from "react-router-dom";
 import { useScrollAnimation } from "@/hooks/useScrollAnimation";
 import { usePortfolioStore } from "@/store/usePortfolioStore";
+import { sanitizeHref } from "@/lib/validation";
 
 const ProjectsSection = () => {
   const { ref, isVisible } = useScrollAnimation();
@@ -23,7 +24,7 @@ const ProjectsSection = () => {
           {displayProjects.map((project, i) => (
             <a
               key={project.id || project.title + i}
-              href={project.link}
+              href={sanitizeHref(project.link)}
               target="_blank"
               rel="noopener noreferrer"
               className="block"

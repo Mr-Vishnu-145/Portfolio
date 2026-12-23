@@ -1,9 +1,10 @@
 import React, { useState, useEffect } from "react";
 import { getPortfolioData, ContactExtraData, HeroData } from "@/lib/portfolioData";
-import { Mail, Phone, MapPin, Send, MessageSquare, Clock, Globe, Github } from "lucide-react";
+import { Mail, Phone, MapPin, Send, Clock, Globe } from "lucide-react";
 import { toast } from "sonner";
 import { motion } from "framer-motion";
 import { saveContactMessage } from "@/lib/turso";
+import { contactFormSchema } from "@/lib/validation";
 
 const Contact = () => {
   const [hero, setHero] = useState<HeroData>(() => getPortfolioData().hero);
@@ -12,6 +13,8 @@ const Contact = () => {
   const [email, setEmail] = useState("");
   const [subject, setSubject] = useState("");
   const [message, setMessage] = useState("");
+  const [website, setWebsite] = useState(""); // Honeypot spam trap
+  const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
   const [isSubmitting, setIsSubmitting] = useState(false);
 
   useEffect(() => {
@@ -30,27 +33,49 @@ const Contact = () => {
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!name || !email || !message) {
-      toast.error("Please fill in all required fields.");
+    setFieldErrors({});
+
+    const validation = contactFormSchema.safeParse({
+      name,
+      email,
+      subject,
+      message,
+      website,
+    });
+
+    if (!validation.success) {
+      const errors: Record<string, string> = {};
+      for (const issue of validation.error.issues) {
+        const key = String(issue.path[0] || "form");
+        if (!errors[key]) errors[key] = issue.message;
+      }
+      setFieldErrors(errors);
+      toast.error(validation.error.issues[0]?.message || "Please check your inputs.");
       return;
     }
-    
+
     setIsSubmitting(true);
-    
+
     try {
-      const success = await saveContactMessage(name, email, subject, message);
-      if (success) {
-        toast.success("Thank you! Your message has been sent successfully.");
+      const result = await saveContactMessage(
+        validation.data.name,
+        validation.data.email,
+        validation.data.subject,
+        validation.data.message,
+        validation.data.website
+      );
+      if (result.success) {
+        toast.success(result.message || "Thank you! Your message has been sent successfully.");
         setName("");
         setEmail("");
         setSubject("");
         setMessage("");
+        setWebsite("");
       } else {
-        toast.error("Failed to send message. Please try again.");
+        toast.error(result.message || "Failed to send message. Please try again.");
       }
-    } catch (error) {
-      console.error(error);
-      toast.error("Failed to send message.");
+    } catch {
+      toast.error("Failed to send message. Please try again.");
     } finally {
       setIsSubmitting(false);
     }
@@ -82,7 +107,7 @@ const Contact = () => {
         </p>
       </div>
 
-      <motion.div 
+      <motion.div
         variants={containerVariants}
         initial="hidden"
         animate="visible"
@@ -108,9 +133,9 @@ const Contact = () => {
           {/* Contact Details */}
           <div className="bg-card border border-border p-6 rounded-2xl shadow-sm space-y-6">
             <h3 className="text-lg font-bold font-serif text-foreground mb-4">Contact Info</h3>
-            
+
             <div className="space-y-4 text-xs">
-              <a 
+              <a
                 href={`mailto:${hero.email}`}
                 className="flex items-center gap-3 text-muted-foreground hover:text-primary transition-colors group"
               >
@@ -123,8 +148,8 @@ const Contact = () => {
                 </div>
               </a>
 
-              <a 
-                href={`tel:${hero.phone}`}
+              <a
+                href={`tel:${hero.phone ? hero.phone.replace(/[^+\d]/g, "") : ""}`}
                 className="flex items-center gap-3 text-muted-foreground hover:text-primary transition-colors group"
               >
                 <div className="w-8 h-8 rounded-lg bg-background border border-border flex items-center justify-center text-primary group-hover:scale-105 transition-transform">
@@ -150,7 +175,6 @@ const Contact = () => {
 
           {/* Map / Location visual */}
           <div className="bg-card border border-border p-4 rounded-2xl shadow-sm h-48 relative overflow-hidden flex flex-col justify-end text-xs text-foreground font-mono">
-            {/* Background design pattern resembling map coordinates */}
             <div className="absolute inset-0 bg-gradient-to-t from-background/90 via-transparent to-transparent z-10" />
             <div className="absolute inset-0 opacity-20 bg-[radial-gradient(#e5e7eb_1px,transparent_1px)] [background-size:16px_16px] dark:bg-[radial-gradient(#334155_1px,transparent_1px)]" />
             <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 flex items-center justify-center z-0">
@@ -173,53 +197,86 @@ const Contact = () => {
               <p className="text-xs text-muted-foreground mt-1">Fields marked with * are required.</p>
             </div>
 
-            <form onSubmit={handleSubmit} className="space-y-4 text-xs">
+            <form onSubmit={handleSubmit} className="space-y-4 text-xs" noValidate>
+              {/* Hidden honeypot field to trap automated spam bots */}
+              <div className="hidden" aria-hidden="true">
+                <label htmlFor="contact-website">Website</label>
+                <input
+                  id="contact-website"
+                  type="text"
+                  tabIndex={-1}
+                  autoComplete="off"
+                  value={website}
+                  onChange={(e) => setWebsite(e.target.value)}
+                />
+              </div>
+
               <div className="grid sm:grid-cols-2 gap-4">
                 <div className="space-y-1.5">
-                  <label className="font-semibold text-muted-foreground">Your Name *</label>
+                  <label htmlFor="contact-name" className="font-semibold text-muted-foreground">Your Name *</label>
                   <input
+                    id="contact-name"
                     type="text"
                     value={name}
                     onChange={(e) => setName(e.target.value)}
                     placeholder="Enter your name"
+                    maxLength={120}
                     className="w-full px-3.5 py-2.5 rounded-lg border border-border bg-background text-foreground focus:outline-none focus:ring-1 focus:ring-primary focus:border-transparent transition-all"
                     required
                   />
+                  {fieldErrors.name && (
+                    <p className="text-[11px] text-destructive">{fieldErrors.name}</p>
+                  )}
                 </div>
                 <div className="space-y-1.5">
-                  <label className="font-semibold text-muted-foreground">Email Address *</label>
+                  <label htmlFor="contact-email" className="font-semibold text-muted-foreground">Email Address *</label>
                   <input
+                    id="contact-email"
                     type="email"
                     value={email}
                     onChange={(e) => setEmail(e.target.value)}
                     placeholder="name@example.com"
+                    maxLength={254}
                     className="w-full px-3.5 py-2.5 rounded-lg border border-border bg-background text-foreground focus:outline-none focus:ring-1 focus:ring-primary focus:border-transparent transition-all"
                     required
                   />
+                  {fieldErrors.email && (
+                    <p className="text-[11px] text-destructive">{fieldErrors.email}</p>
+                  )}
                 </div>
               </div>
 
               <div className="space-y-1.5">
-                <label className="font-semibold text-muted-foreground">Subject</label>
+                <label htmlFor="contact-subject" className="font-semibold text-muted-foreground">Subject</label>
                 <input
+                  id="contact-subject"
                   type="text"
                   value={subject}
                   onChange={(e) => setSubject(e.target.value)}
                   placeholder="Enter message subject"
+                  maxLength={180}
                   className="w-full px-3.5 py-2.5 rounded-lg border border-border bg-background text-foreground focus:outline-none focus:ring-1 focus:ring-primary focus:border-transparent transition-all"
                 />
+                {fieldErrors.subject && (
+                  <p className="text-[11px] text-destructive">{fieldErrors.subject}</p>
+                )}
               </div>
 
               <div className="space-y-1.5">
-                <label className="font-semibold text-muted-foreground">Message Body *</label>
+                <label htmlFor="contact-message" className="font-semibold text-muted-foreground">Message Body *</label>
                 <textarea
+                  id="contact-message"
                   value={message}
                   onChange={(e) => setMessage(e.target.value)}
                   placeholder="Type your message details..."
                   rows={5}
+                  maxLength={4000}
                   className="w-full px-3.5 py-2.5 rounded-lg border border-border bg-background text-foreground focus:outline-none focus:ring-1 focus:ring-primary focus:border-transparent transition-all leading-relaxed"
                   required
                 />
+                {fieldErrors.message && (
+                  <p className="text-[11px] text-destructive">{fieldErrors.message}</p>
+                )}
               </div>
 
               <div className="flex flex-col sm:flex-row gap-3 pt-2">

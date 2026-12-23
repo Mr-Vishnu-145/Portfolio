@@ -4,6 +4,7 @@ import { Search, ExternalLink, ArrowRight, Github, Code, Filter, BookOpen, Layer
 import { Link } from "react-router-dom";
 import { motion } from "framer-motion";
 import { usePortfolioStore } from "@/store/usePortfolioStore";
+import { sanitizeHref } from "@/lib/validation";
 
 const Projects = () => {
   const projects = usePortfolioStore((state) => state.data.projects);
@@ -219,7 +220,7 @@ const Projects = () => {
                 )}
 
                 <a
-                  href={project.link}
+                  href={sanitizeHref(project.link)}
                   target="_blank"
                   rel="noopener noreferrer"
                   className="inline-flex items-center justify-center gap-1.5 py-2 px-3 rounded-xl border border-border text-foreground hover:border-primary hover:text-primary font-semibold text-xs transition-colors"

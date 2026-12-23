@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from "react";
 import { getPortfolioData, AchievementItem } from "@/lib/portfolioData";
+import { sanitizeHref } from "@/lib/validation";
 import { Award, Zap, Code, Users, ExternalLink, Calendar, Star, Milestone } from "lucide-react";
 import { motion } from "framer-motion";
 
@@ -125,10 +126,10 @@ const Achievements = () => {
                 </div>
               </div>
 
-              {ach.link && (
+              {sanitizeHref(ach.link) && (
                 <div className="pt-4 mt-4 border-t border-border/40">
                   <a
-                    href={ach.link}
+                    href={sanitizeHref(ach.link)}
                     target="_blank"
                     rel="noopener noreferrer"
                     className="inline-flex items-center gap-1 text-[10px] text-primary font-bold hover:underline"
